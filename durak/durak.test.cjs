@@ -13,17 +13,24 @@ function harness({ motion = false, animations = true } = {}) {
   class Element {
     constructor(tag = 'div', id = '') {
       this.tagName = tag.toUpperCase(); this.id = id; this.children = []; this.dataset = {}; this.style = {}; this.attrs = {}; this.listeners = {};
-      this.hidden = false; this.disabled = false; this.isConnected = true; this.value = ''; this.className = ''; this.textContent = '';
+      this.hidden = false; this.disabled = false; this.isConnected = true; this.value = ''; this.className = ''; this.textContent = ''; this.scrollLeft = 0; this.markupWrites = 0;
       this.classList = {
         add: (...names) => { this.className += ' ' + names.join(' '); },
         toggle: (name, on) => { const classes = new Set(this.className.split(/\s+/)); on ? classes.add(name) : classes.delete(name); this.className = [...classes].join(' '); }
       };
       if (!animations) this.animate = undefined;
     }
-    set innerHTML(value) { this.html = value; this.children.forEach(c => { c.isConnected = false; }); this.children = []; }
+    set innerHTML(value) { this.markupWrites++; this.html = value; this.children.forEach(c => { c.isConnected = false; }); this.children = []; }
     get innerHTML() { return this.html || ''; }
     setAttribute(name, value) { this.attrs[name] = value; }
-    appendChild(child) { child.parent = this; child.isConnected = true; this.children.push(child); return child; }
+    appendChild(child) { return this.insertBefore(child, null); }
+    insertBefore(child, reference) {
+      if (child === reference) return child;
+      child.remove();
+      const index = reference ? this.children.indexOf(reference) : this.children.length;
+      assert.ok(index >= 0, 'reference belongs to parent');
+      child.parent = this; child.isConnected = true; this.children.splice(index, 0, child); return child;
+    }
     remove() { if (this.parent) this.parent.children = this.parent.children.filter(c => c !== this); this.isConnected = false; }
     focus() { document.activeElement = this; }
     addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); }
@@ -40,7 +47,7 @@ function harness({ motion = false, animations = true } = {}) {
       const onTable = this.parent?.className === 'battle-pair';
       const slot = onTable ? this.parent.parent.children.indexOf(this.parent) : 0;
       const defense = onTable && this.parent.children.indexOf(this) === 1;
-      const left = onTable ? 160 + slot * 94 + (defense ? 11 : 0) : this.id === 'discard-stack' ? 710 : 30;
+      const left = onTable ? 160 + slot * 94 + (defense ? 11 : 0) : this.id === 'discard-stack' ? 710 : this.parent?.id === 'human-hand' ? 30 + this.parent.children.indexOf(this) * 42 - this.parent.scrollLeft : 30;
       const top = onTable ? 270 + (defense ? 9 : 0) : this.id === 'human-hand' || this.parent?.id === 'human-hand' ? 600 : 80;
       return { left, top, width: 62, height: 90, right: left + 62, bottom: top + 90 };
     }
@@ -92,7 +99,8 @@ test('flight lands on the actual defense rectangle with responsive dimensions an
   h.playDefense(0, h.state.players[0].hand[0]); const destination = h.nodes.get('table').querySelectorAll('.card')[1];
   const flight = h.document.body.children[0], target = destination.getBoundingClientRect(); assert.equal(flight.style.width, '62px'); assert.equal(destination.style.visibility, 'hidden');
   const x = parseFloat(flight.style.left) + 31, y = parseFloat(flight.style.top) + 45;
-  assert.match(h.animated[0].frames[2].transform, new RegExp(`translate\\(${target.left + 31 - x}px, ${target.top + 45 - y}px\\)`));
+  const flightAnimation = h.animated.find(animation => animation.options.duration === 480);
+  assert.match(flightAnimation.frames.at(-1).transform, new RegExp(`translate\\(${target.left + 31 - x}px, ${target.top + 45 - y}px\\)`));
   h.tick(480); assert.equal(destination.style.visibility, ''); assert.equal(h.document.body.children.length, 0);
 });
 
@@ -100,6 +108,53 @@ test('several transferred cards are defended one at a time without stalling', ()
   const h = harness(); position(h, { hands: [[card('9')], [card('7'), card('8')], [card('10')]], active: 1, defender: 1, attacker: 0, phase: 'defend', table: [{ attack: card('6'), defense: null }, { attack: card('6', '♣'), defense: null }] });
   h.state.players[1].hand[1] = card('7', '♣'); h.continueGame(); h.tick(1575); assert.ok(h.state.table[0].defense); assert.equal(h.state.table[1].defense, null);
   h.tick(620); assert.ok(h.state.pending); h.tick(1575); assert.ok(h.state.table[1].defense);
+});
+
+test('unchanged renders retain cards, focus, scroll and cached stock markup', () => {
+  const h = harness(); position(h, { hands: [[card('7'), card('9')], [card('8')]], active: 0, phase: 'defend', table: [{ attack: card('6'), defense: null }] });
+  const hand = h.nodes.get('human-hand'), first = hand.children[0], pair = h.nodes.get('table').children[0], attack = pair.children[0], opponent = h.nodes.get('opponents').children[0];
+  const deck = h.nodes.get('deck-stack'), writes = deck.markupWrites;
+  first.focus(); hand.scrollLeft = 23; h.render(); h.render();
+  assert.equal(hand.children[0], first); assert.equal(h.document.activeElement, first); assert.equal(hand.scrollLeft, 23);
+  assert.equal(h.nodes.get('table').children[0], pair); assert.equal(pair.children[0], attack);
+  assert.equal(h.nodes.get('opponents').children[0], opponent); assert.equal(deck.markupWrites, writes);
+  assert.equal(h.animated.length, 0);
+  h.playDefense(0, h.state.players[0].hand[0]);
+  const defense = pair.children[1]; h.render();
+  assert.equal(pair.children[0], attack); assert.equal(pair.children[1], defense); assert.equal(defense.style.visibility, 'hidden');
+});
+
+test('hand changes move retained cards without restarting motion on status renders', () => {
+  const h = harness(); position(h, { hands: [[card('6'), card('7'), card('8')], [card('9')]], active: 0, attacker: 0, defender: 1 });
+  const hand = h.nodes.get('human-hand'), retained = hand.children[1];
+  h.playAttack(0, h.state.players[0].hand[0]);
+  assert.equal(hand.children[0], retained); assert.equal(h.state.motions.size, 2);
+  const shift = h.animated.find(animation => animation.options.duration === 280);
+  assert.equal(shift.frames[0].translate, '42px 0px'); assert.equal(shift.frames[0].transform, undefined);
+  const count = h.animated.length; h.render(); assert.equal(h.animated.length, count);
+  h.setPaused(true); h.tick(10000); assert.equal(h.state.motions.size, 2);
+  h.setPaused(false); h.tick(280); assert.equal(h.state.motions.size, 0);
+  h.state.players[0].hand.push(card('10')); h.render();
+  assert.equal(h.animated.at(-1).frames[0].opacity, 0);
+  h.backToSetup(); assert.equal(h.state.motions.size, 0); assert.equal(h.state.flights.size, 0);
+});
+
+test('cleanup sources stay hidden after landing until the round removes them', () => {
+  const h = harness(); position(h, { hands: [[card('10')], [card('9')], [card('8')]], table: [{ attack: card('6'), defense: card('7') }] });
+  const cards = h.nodes.get('table').querySelectorAll('.card');
+  h.finishRound(true); h.tick(900 + 515);
+  assert.equal(h.state.round, 1); assert.equal(h.state.flights.size, 0);
+  assert.ok(cards.every(node => node.style.visibility === 'hidden'));
+  h.render(); assert.ok(cards.every(node => node.style.visibility === 'hidden'));
+  h.tick(105); assert.equal(h.state.round, 2); assert.equal(h.nodes.get('table').children.length, 0);
+});
+
+test('reduced motion suppresses hand shifts and resize clears active layout effects', () => {
+  for (const motion of [true, false]) {
+    const h = harness({ motion }); position(h, { hands: [[card('6'), card('7')], [card('9')]], active: 0, attacker: 0, defender: 1 });
+    h.playAttack(0, h.state.players[0].hand[0]); assert.equal(h.state.motions.size, motion ? 0 : 1);
+    h.windowEvent('resize'); assert.equal(h.state.motions.size, 0); assert.equal(h.state.flights.size, 0);
+  }
 });
 
 test('fully beaten table remains readable and cleanup completes before next round', () => {

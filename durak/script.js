@@ -50,6 +50,7 @@
     pending: null,
     session: 0,
     flights: new Set(),
+    motions: new Set(),
     resolveText: "",
     keyboardInput: false,
     humanReady: false
@@ -85,13 +86,13 @@
     clearTimeout(state.botTimer);
     state.botTimer = null;
     state.pending = null;
-    for (const flight of [...state.flights]) flight.finish();
+    for (const flight of [...state.flights, ...state.motions]) flight.finish();
     state.busy = false;
   }
 
   function setPaused(paused) {
     state.paused = paused;
-    for (const flight of state.flights) {
+    for (const flight of [...state.flights, ...state.motions]) {
       if (stopped()) flight.pause();
       else flight.resume();
     }
@@ -322,15 +323,15 @@
       clearTimeout(watchdog);
       record.animation?.cancel();
       flight.remove();
-      coveredNode.style.visibility = "";
+      // Removed cards must not blink back onto the table between landing and round commit.
+      coveredNode.style.visibility = shrink ? "hidden" : "";
       state.flights.delete(record);
     } };
     state.flights.add(record);
-    const frames = [
-      { transform: "translate(0, 0) scale(1)", opacity: 1 },
-      { transform: `translate(${dx * .5}px, ${dy * .5 - 24}px) scale(1.04)`, opacity: 1, offset: .5 },
-      { transform: `translate(${dx}px, ${dy}px) scale(${shrink ? .65 : 1})`, opacity: shrink ? .3 : 1 }
-    ];
+    const frames = Array.from({ length: 17 }, (_, index) => {
+      const t = index / 16, lift = Math.min(24, Math.hypot(dx, dy) * .08);
+      return { offset: t, transform: `translate(${dx * t}px, ${dy * t - 4 * lift * t * (1 - t)}px) scale(${shrink ? 1 - .35 * t : 1})`, opacity: shrink ? 1 - .7 * t : 1 };
+    });
     if (typeof flight.animate === "function") {
       record.animation = flight.animate(frames, { duration: 480, delay, easing: "cubic-bezier(.22,.72,.2,1)", fill: "both" });
       record.animation.addEventListener("finish", record.finish, { once: true });
@@ -364,8 +365,8 @@
     queueStep(() => {
       for (const flight of [...state.flights]) flight.finish();
       state.busy = false;
-      render();
       after();
+      render();
     }, reducedMotion() ? 300 : 620);
   }
 
@@ -667,7 +668,7 @@
   function statusText() {
     if (state.paused) return "Пауза. Нажмите «Продолжить», когда будете готовы.";
     if (state.phase === "resolve") return state.resolveText;
-    if (state.busy) return "Карта разыгрывается…";
+    if (state.busy) return state.log[0] || "Карта разыгрывается…";
     if (state.phase === "finished") return state.log[0] || "Партия завершена.";
     if (isHuman(state.active)) {
       if (state.selectedCardId) return "Карта для перевода выбрана. Нажмите «Перевести».";
@@ -686,54 +687,102 @@
     return `${state.config.deckSize} карт · ${variant} · ${throwers} · ${mode} · ИИ ${state.config.botLevel}: ${profile().name} · приоритет человека ${Math.round(humanPressure() * 100)}%`;
   }
 
+  function setMarkup(node, markup) {
+    if (node.savedMarkup === markup) return;
+    node.innerHTML = markup;
+    node.savedMarkup = markup;
+  }
+
+  function syncChildren(parent, items, keyOf, create, update) {
+    const existing = new Map([...parent.children].map(node => [node.renderKey, node]));
+    const desired = new Set(items.map(keyOf));
+    for (const node of [...parent.children]) if (!desired.has(node.renderKey)) node.remove();
+    items.forEach((item, index) => {
+      const key = keyOf(item), node = existing.get(key) || create(item);
+      node.renderKey = key;
+      update(node, item);
+      if (parent.children[index] !== node) parent.insertBefore(node, parent.children[index] || null);
+    });
+  }
+
+  function animateHandLayout(node, frames) {
+    if (reducedMotion() || stopped() || typeof node.animate !== "function") return;
+    let done = false, watchdog;
+    const animation = node.animate(frames, { duration: 280, easing: "cubic-bezier(.2,.7,.2,1)", fill: "both" });
+    const motion = { finish() {
+      if (done) return;
+      done = true;
+      clearTimeout(watchdog);
+      animation.cancel();
+      state.motions.delete(motion);
+    }, pause() { clearTimeout(watchdog); animation.pause(); }, resume() {
+      animation.play(); watchdog = setTimeout(motion.finish, 500);
+    } };
+    state.motions.add(motion);
+    animation.addEventListener("finish", motion.finish, { once: true });
+    animation.addEventListener("cancel", motion.finish, { once: true });
+    watchdog = setTimeout(motion.finish, 500);
+  }
+
   function renderOpponents() {
     const area = $("opponents");
-    area.innerHTML = "";
-    state.players.slice(1).forEach((player, index) => {
-      const actualIndex = index + 1;
-      const item = document.createElement("div");
+    syncChildren(area, state.players.slice(1), player => player.id, () => document.createElement("div"), (item, player) => {
+      const actualIndex = player.id;
       item.className = `opponent${player.out ? " out" : ""}${actualIndex === state.active ? " active" : ""}${actualIndex === state.defender ? " defender" : ""}`;
       item.dataset.playerIndex = actualIndex;
       const status = player.out ? `${placeLabel(player.place)} · вышел из игры` : `${player.hand.length} карт${actualIndex === state.active && !state.busy ? " · думает…" : ""}`;
-      item.innerHTML = `<span class="opponent-name">${player.name}</span><span class="opponent-meta">${status}</span>`;
-      area.appendChild(item);
+      setMarkup(item, `<span class="opponent-name">${player.name}</span><span class="opponent-meta">${status}</span>`);
     });
   }
 
   function renderTable() {
     const table = $("table");
-    table.innerHTML = "";
-    state.table.forEach(pair => {
+    syncChildren(table, state.table, pair => pair.attack.id, () => {
       const battle = document.createElement("div");
       battle.className = "battle-pair";
-      battle.appendChild(cardElement(pair.attack));
-      if (pair.defense) battle.appendChild(cardElement(pair.defense));
-      table.appendChild(battle);
+      return battle;
+    }, (battle, pair) => {
+      syncChildren(battle, pair.defense ? [pair.attack, pair.defense] : [pair.attack], card => card.id, card => cardElement(card), () => {});
     });
     $("table-empty").hidden = Boolean(state.table.length);
   }
 
   function renderHand() {
     const hand = $("human-hand");
-    const focusedId = document.activeElement?.dataset?.cardId;
-    hand.innerHTML = "";
     const human = state.players[humanIndex()];
     if (human.out) {
-      hand.innerHTML = `<p class="out-message">Вы вышли из партии · ${placeLabel(human.place)}</p>`;
+      syncChildren(hand, [], card => card.id, () => null, () => {});
       $("hand-counter").textContent = placeLabel(human.place);
       return;
     }
-    human.hand.forEach(card => {
+    const changed = [...hand.children].map(node => node.renderKey).join() !== human.hand.map(card => card.id).join();
+    const previous = changed ? new Map([...hand.children].map(node => [node.renderKey, node.getBoundingClientRect()])) : null;
+    const scrollLeft = hand.scrollLeft;
+    if (changed) for (const motion of [...state.motions]) motion.finish();
+    syncChildren(hand, human.hand, card => card.id, card => {
+      const element = cardElement(card, { button: true });
+      // Lookup by ID avoids keeping card objects from an earlier game in reused nodes.
+      element.addEventListener("click", () => {
+        const current = state.players[0].hand.find(item => item.id === card.id);
+        if (current) onHumanCard(current);
+      });
+      return element;
+    }, (element, card) => {
       const playable = humanCanUse(card);
-      const element = cardElement(card, { button: true, playable, selected: state.selectedCardId === card.id, disabled: !playable });
-      element.addEventListener("click", () => onHumanCard(card));
-      hand.appendChild(element);
+      element.disabled = !playable;
+      element.classList.toggle("playable", playable);
+      element.classList.toggle("selected", state.selectedCardId === card.id);
+      element.setAttribute("aria-pressed", String(state.selectedCardId === card.id));
     });
-    $("hand-counter").textContent = `${human.hand.length} карт`;
-    if (focusedId && !state.busy) {
-      const focusTarget = [...hand.querySelectorAll("[data-card-id]")].find(node => node.dataset.cardId === focusedId && !node.disabled);
-      focusTarget?.focus({ preventScroll: true });
+    hand.scrollLeft = scrollLeft;
+    if (changed && previous.size) for (const node of hand.children) {
+      const from = previous.get(node.renderKey), to = node.getBoundingClientRect();
+      if (from) {
+        const dx = from.left - to.left, dy = from.top - to.top;
+        if (Math.abs(dx) + Math.abs(dy) > .5) animateHandLayout(node, [{ translate: `${dx}px ${dy}px` }, { translate: "0px 0px" }]);
+      } else animateHandLayout(node, [{ opacity: 0, translate: "0px 10px" }, { opacity: 1, translate: "0px 0px" }]);
     }
+    $("hand-counter").textContent = `${human.hand.length} карт`;
   }
 
   function renderActions() {
@@ -746,7 +795,8 @@
   }
 
   function renderStatus() {
-    $("status").textContent = statusText();
+    const message = statusText();
+    if ($("status").textContent !== message) $("status").textContent = message;
     $("status").classList.toggle("your-turn", !state.busy && !stopped() && isHuman(state.active));
     $("pause-button").textContent = state.paused ? "Продолжить" : "Пауза";
     $("pause-button").setAttribute("aria-pressed", String(state.paused));
@@ -755,8 +805,10 @@
     for (const node of $("human-hand").querySelectorAll("[data-card-id]")) {
       const card = state.players[0].hand.find(item => item.id === node.dataset.cardId);
       node.disabled = !card || !humanCanUse(card);
+      node.classList.toggle("playable", !node.disabled);
     }
     renderActions();
+    renderHint();
     const ready = !state.busy && !stopped() && isHuman(state.active);
     if (ready && !state.humanReady && state.keyboardInput) {
       const focusTarget = [...$("human-hand").querySelectorAll("[data-card-id]")].find(node => !node.disabled)
@@ -772,18 +824,19 @@
     const human = state.players[humanIndex()];
     const playable = human.hand.filter(humanCanUse);
     hint.hidden = false;
+    if (state.busy || stopped() || !isHuman(state.active)) { hint.textContent = "Подсказки появятся в ваш ход."; return; }
     hint.textContent = playable.length ? `Хитрость: доступно ходов — ${playable.length}.` : "Хитрость: подходящей карты нет.";
   }
 
   function renderTrumpCard() {
     const container = $("trump-card");
     if (!state.trumpCard) {
-      container.textContent = "Козырь";
+      setMarkup(container, "Козырь");
       return;
     }
     const red = RED_SUITS.has(state.trumpCard.suit) ? " red" : "";
     container.setAttribute("aria-label", `Козырь: ${cardLabel(state.trumpCard)}`);
-    container.innerHTML = `<span>Козырь</span><span class="trump-card-face${red}"><span class="trump-rank">${state.trumpCard.rank}</span><span class="trump-suit">${state.trumpCard.suit}</span></span>`;
+    setMarkup(container, `<span>Козырь</span><span class="trump-card-face${red}"><span class="trump-rank">${state.trumpCard.rank}</span><span class="trump-suit">${state.trumpCard.suit}</span></span>`);
   }
 
   function renderDeckStack() {
@@ -791,7 +844,7 @@
     const empty = state.deck.length === 0;
     stack.classList.toggle("empty", empty);
     stack.setAttribute("aria-label", empty ? "Колода пуста" : `В колоде ${state.deck.length} карт`);
-    stack.innerHTML = empty ? `<span class="deck-empty">Колода<br>пуста</span>` : `<span class="deck-back" aria-hidden="true"><span class="deck-count">${state.deck.length}</span></span>`;
+    setMarkup(stack, empty ? `<span class="deck-empty">Колода<br>пуста</span>` : `<span class="deck-back" aria-hidden="true"><span class="deck-count">${state.deck.length}</span></span>`);
   }
 
   function renderDiscardStack() {
@@ -799,7 +852,7 @@
     const empty = state.discard.length === 0;
     stack.classList.toggle("empty", empty);
     stack.setAttribute("aria-label", empty ? "Стопка бито пуста" : `В стопке бито ${state.discard.length} карт`);
-    stack.innerHTML = empty ? `<span class="discard-empty">Пока<br>пусто</span>` : `<span class="discard-back" aria-hidden="true"><span class="discard-count">${state.discard.length}</span></span>`;
+    setMarkup(stack, empty ? `<span class="discard-empty">Пока<br>пусто</span>` : `<span class="discard-back" aria-hidden="true"><span class="discard-count">${state.discard.length}</span></span>`);
   }
 
   function render() {
@@ -811,16 +864,13 @@
     renderDeckStack();
     renderDiscardStack();
     renderTrumpCard();
-    $("status").textContent = statusText();
     $("rule-summary").textContent = ruleSummary();
     renderOpponents();
     renderTable();
     renderHand();
-    renderActions();
-    renderHint();
     renderStatus();
     const logElement = $("event-log");
-    logElement.innerHTML = state.log.map(item => `<li>${item}</li>`).join("");
+    setMarkup(logElement, state.log.map(item => `<li>${item}</li>`).join(""));
   }
 
   $("setup-form").addEventListener("submit", event => { event.preventDefault(); startGame(); });
@@ -847,7 +897,7 @@
     if (!state.busy && state.pending) { clearTimeout(state.botTimer); state.pending = null; continueGame(); }
   });
   document.addEventListener("visibilitychange", () => setPaused(state.paused));
-  window.addEventListener("resize", () => { for (const flight of [...state.flights]) flight.finish(); });
+  window.addEventListener("resize", () => { for (const flight of [...state.flights, ...state.motions]) flight.finish(); });
   document.addEventListener("keydown", event => {
     if (event.key === "Tab") state.keyboardInput = true;
     if (!$("result-modal").hidden && event.key === "Tab") {
