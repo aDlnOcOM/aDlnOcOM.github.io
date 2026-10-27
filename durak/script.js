@@ -44,12 +44,60 @@
     stats: { games: 0, wins: 0, losses: 0, draws: 0 },
     result: null,
     nextPlace: 1,
-    roundExits: []
+    roundExits: [],
+    busy: false,
+    paused: false,
+    pending: null,
+    session: 0,
+    flights: new Set(),
+    resolveText: "",
+    keyboardInput: false,
+    humanReady: false
   };
 
   const $ = id => document.getElementById(id);
-  const nextFrame = callback => window.requestAnimationFrame ? window.requestAnimationFrame(callback) : setTimeout(callback, 0);
   const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const PACES = { calm: 2000, normal: 1400, brisk: 950 };
+
+  function stopped() { return state.paused || document.hidden; }
+
+  // One cancellable continuation owns the turn, including animation and round transitions.
+  function armStep() {
+    clearTimeout(state.botTimer);
+    state.botTimer = null;
+    if (!state.pending || stopped()) return;
+    const pending = state.pending, session = state.session;
+    state.botTimer = setTimeout(() => {
+      state.botTimer = null;
+      if (session !== state.session || state.pending !== pending || stopped()) return;
+      state.pending = null;
+      pending.callback();
+    }, pending.delay);
+  }
+
+  function queueStep(callback, delay) {
+    state.pending = { callback, delay };
+    armStep();
+  }
+
+  function cancelActivity() {
+    state.session += 1;
+    clearTimeout(state.botTimer);
+    state.botTimer = null;
+    state.pending = null;
+    for (const flight of [...state.flights]) flight.finish();
+    state.busy = false;
+  }
+
+  function setPaused(paused) {
+    state.paused = paused;
+    for (const flight of state.flights) {
+      if (stopped()) flight.pause();
+      else flight.resume();
+    }
+    armStep();
+    if (state.config && !["setup", "finished"].includes(state.phase)) renderStatus();
+  }
 
   function createDeck(size) {
     return RANKS[size].flatMap(rank => SUITS.map(suit => ({ id: `${rank}-${suit}`, rank, suit })));
@@ -147,7 +195,8 @@
   }
 
   function startGame() {
-    clearTimeout(state.botTimer);
+    cancelActivity();
+    state.paused = false;
     state.config = getConfig();
     state.deck = shuffle(createDeck(state.config.deckSize));
     state.trumpCard = state.deck[0];
@@ -176,6 +225,7 @@
     log(`Козырь: ${cardLabel(state.trumpCard)}. Первым атакует ${playerName(state.attacker)}.`);
     $("setup-screen").hidden = true;
     $("game-screen").hidden = false;
+    $("game-screen").inert = false;
     $("result-modal").hidden = true;
     render();
     continueGame();
@@ -210,6 +260,7 @@
 
   function canTransfer(card, defenderIndex = state.defender) {
     if (state.config.variant !== "transfer" || state.phase !== "defend" || !state.table.length) return false;
+    if (state.table.some(pair => pair.defense)) return false;
     if (!state.table.every(pair => pair.attack.rank === card.rank)) return false;
     const nextDefender = nextPlayerWithCards(defenderIndex);
     return nextDefender !== defenderIndex && state.players[nextDefender].hand.length >= state.table.length + 1;
@@ -246,121 +297,112 @@
     return visibleRect(opponent?.getBoundingClientRect(), $("opponents").getBoundingClientRect());
   }
 
-  function cardFlightTarget() {
-    const table = $("table").getBoundingClientRect();
-    const offset = ((state.table.length % 4) - 1.5) * 24;
-    return {
-      x: table.left + table.width / 2 + offset,
-      y: table.top + table.height / 2 + (state.table.length % 2 ? 11 : -11)
-    };
-  }
-
-  function animatePlayedCard(card, index) {
-    if (reducedMotion()) return;
-    const source = cardFlightSource(card, index);
-    if (!source) return;
-    const target = cardFlightTarget();
-    const startX = source.left + source.width / 2;
-    const startY = source.top + source.height / 2;
-    const flight = cardElement(card);
-    const scale = Math.min(1, Math.max(.72, source.width / 76));
-    const rotation = isHuman(index) ? -7 : 7;
+  function flyCard(card, source, target, origin, coveredNode, delay = 0, shrink = false) {
+    if (reducedMotion() || !source?.width || !target?.width) return;
+    const flight = cardElement(card), width = shrink ? source.width : target.width, height = shrink ? source.height : target.height;
+    const startX = source.left + source.width / 2, startY = source.top + source.height / 2;
+    const dx = target.left + target.width / 2 - startX, dy = target.top + target.height / 2 - startY;
     flight.classList.add("card-flight");
-    flight.dataset.origin = isHuman(index) ? "human" : "bot";
+    flight.dataset.origin = origin;
     flight.setAttribute("aria-hidden", "true");
-    flight.style.left = `${startX - 38}px`;
-    flight.style.top = `${startY - 54}px`;
-    flight.style.transform = `scale(${scale}) rotate(${rotation}deg)`;
+    Object.assign(flight.style, { left: `${startX - width / 2}px`, top: `${startY - height / 2}px`, width: `${width}px`, height: `${height}px` });
     document.body.appendChild(flight);
-
-    const finish = () => flight.remove();
+    coveredNode.style.visibility = "hidden";
+    let watchdog, done = false;
+    const record = { animation: null, pause() {
+      clearTimeout(watchdog);
+      record.animation?.pause();
+    }, resume() {
+      record.animation?.play();
+      clearTimeout(watchdog);
+      if (!done) watchdog = setTimeout(record.finish, delay + 700);
+    }, finish() {
+      if (done) return;
+      done = true;
+      clearTimeout(watchdog);
+      record.animation?.cancel();
+      flight.remove();
+      coveredNode.style.visibility = "";
+      state.flights.delete(record);
+    } };
+    state.flights.add(record);
     const frames = [
-      { transform: `scale(${scale}) rotate(${rotation}deg)`, opacity: .98, filter: "brightness(1)" },
-      { transform: `translate(${(target.x - startX) * .45}px, ${(target.y - startY) * .15 - 42}px) scale(${scale * 1.08}) rotate(${rotation * .5}deg)`, opacity: 1, offset: .48 },
-      { transform: `translate(${target.x - startX}px, ${target.y - startY}px) scale(${scale * .88}) rotate(0deg)`, opacity: .92, filter: "brightness(1.08)" }
+      { transform: "translate(0, 0) scale(1)", opacity: 1 },
+      { transform: `translate(${dx * .5}px, ${dy * .5 - 24}px) scale(1.04)`, opacity: 1, offset: .5 },
+      { transform: `translate(${dx}px, ${dy}px) scale(${shrink ? .65 : 1})`, opacity: shrink ? .3 : 1 }
     ];
     if (typeof flight.animate === "function") {
-      const animation = flight.animate(frames, { duration: 420, easing: "cubic-bezier(.2,.78,.18,1)", fill: "forwards" });
-      animation.addEventListener("finish", finish, { once: true });
-      animation.addEventListener("cancel", finish, { once: true });
+      record.animation = flight.animate(frames, { duration: 480, delay, easing: "cubic-bezier(.22,.72,.2,1)", fill: "both" });
+      record.animation.addEventListener("finish", record.finish, { once: true });
+      record.animation.addEventListener("cancel", record.finish, { once: true });
     } else {
-      nextFrame(() => { flight.style.transform = frames[2].transform; flight.style.opacity = "0"; });
-      setTimeout(finish, 440);
+      // Without Web Animations show the settled card, never a teleporting duplicate.
+      record.finish();
     }
+    // Cleanup protection for interrupted browser animations; game state uses queueStep only.
+    if (!done) watchdog = setTimeout(record.finish, delay + 700);
   }
 
-  function animateTableCleanup() {
-    if (reducedMotion()) return;
-    const target = $("discard-stack").getBoundingClientRect();
-    const targetX = target.left + target.width / 2;
-    const targetY = target.top + target.height / 2;
-    [...$("table").querySelectorAll(".card")].forEach((source, index) => {
-      const sourceRect = source.getBoundingClientRect();
-      if (!sourceRect.width || !sourceRect.height) return;
-      const startX = sourceRect.left + sourceRect.width / 2;
-      const startY = sourceRect.top + sourceRect.height / 2;
-      const flight = source.cloneNode(true);
-      const scale = Math.min(1, Math.max(.72, sourceRect.width / 76));
-      flight.classList.add("card-flight", "card-cleanup-flight");
-      flight.dataset.origin = "cleanup";
-      flight.setAttribute("aria-hidden", "true");
-      flight.style.left = `${startX - 38}px`;
-      flight.style.top = `${startY - 54}px`;
-      document.body.appendChild(flight);
+  function animatePlayedCard(card, index, source) {
+    const destination = [...$("table").querySelectorAll(".card")].find(node => node.dataset.cardId === card.id);
+    if (destination) flyCard(card, source, destination.getBoundingClientRect(), isHuman(index) ? "human" : "bot", destination);
+  }
 
-      const finish = () => flight.remove();
-      const frames = [
-        { transform: `scale(${scale}) rotate(${index % 2 ? 4 : -4}deg)`, opacity: .98 },
-        { transform: `translate(${(targetX - startX) * .62}px, ${(targetY - startY) * .36 - 16}px) scale(${scale * .88}) rotate(${index % 2 ? -6 : 6}deg)`, opacity: 1, offset: .58 },
-        { transform: `translate(${targetX - startX}px, ${targetY - startY}px) scale(${scale * .55}) rotateY(88deg)`, opacity: .2 }
-      ];
-      if (typeof flight.animate === "function") {
-        const animation = flight.animate(frames, { duration: 390, delay: index * 75, easing: "cubic-bezier(.24,.76,.22,1)", fill: "forwards" });
-        animation.addEventListener("finish", finish, { once: true });
-        animation.addEventListener("cancel", finish, { once: true });
-      } else {
-        nextFrame(() => { flight.style.transform = frames[2].transform; flight.style.opacity = "0"; });
-        setTimeout(finish, 460 + index * 75);
-      }
+  function animateTableCleanup(defended) {
+    const destination = defended ? $("discard-stack") : isHuman(state.defender) ? $("human-hand") : $("opponents").querySelector(`[data-player-index="${state.defender}"]`);
+    const target = destination.getBoundingClientRect();
+    [...$("table").querySelectorAll(".card")].forEach((source, index) => {
+      const card = allTableCards().find(item => item.id === source.dataset.cardId);
+      flyCard(card, source.getBoundingClientRect(), target, "cleanup", source, index * 35, true);
     });
   }
 
+  function settlePlay(card, index, source, after) {
+    state.busy = true;
+    render();
+    animatePlayedCard(card, index, source);
+    queueStep(() => {
+      for (const flight of [...state.flights]) flight.finish();
+      state.busy = false;
+      render();
+      after();
+    }, reducedMotion() ? 300 : 620);
+  }
+
   function playAttack(index, card) {
-    if (index !== state.active || !canAttack(card)) return;
-    animatePlayedCard(card, index);
+    if (state.busy || stopped() || !["attack", "throw"].includes(state.phase) || index !== state.active || !canAttack(card)) return;
+    const source = cardFlightSource(card, index);
     const played = removeCard(index, card.id);
     if (!played) return;
-    registerExit(index);
     state.table.push({ attack: played, defense: null });
     state.selectedCardId = null;
     log(`${playerName(index)} подкидывает ${cardLabel(played)}.`);
     state.phase = "defend";
     state.active = state.defender;
-    render();
-    continueGame();
+    settlePlay(card, index, source, continueGame);
   }
 
   function playDefense(index, card) {
     const attack = firstUncovered();
-    if (index !== state.defender || state.phase !== "defend" || !attack || !canDefend(card, attack.attack)) return;
-    animatePlayedCard(card, index);
+    if (state.busy || stopped() || index !== state.defender || state.phase !== "defend" || !attack || !canDefend(card, attack.attack)) return;
+    const source = cardFlightSource(card, index);
     const played = removeCard(index, card.id);
     if (!played) return;
-    registerExit(index);
     attack.defense = played;
     state.selectedCardId = null;
     log(`${playerName(index)} отбивается картой ${cardLabel(played)}.`);
-    render();
-    if (state.table.length >= maximumAttacks()) finishRound(true);
-    else beginThrowing();
+    settlePlay(card, index, source, () => {
+      if (firstUncovered()) continueGame();
+      else if (state.table.length >= maximumAttacks()) finishRound(true);
+      else beginThrowing();
+    });
   }
 
   function transfer(index, card) {
-    if (index !== state.defender || !canTransfer(card, index)) return;
-    animatePlayedCard(card, index);
+    if (state.busy || stopped() || index !== state.defender || !canTransfer(card, index)) return;
+    const source = cardFlightSource(card, index);
     const played = removeCard(index, card.id);
     if (!played) return;
-    registerExit(index);
     const previousDefender = state.defender;
     state.table.push({ attack: played, defense: null });
     state.attacker = previousDefender;
@@ -369,8 +411,7 @@
     state.phase = "defend";
     state.selectedCardId = null;
     log(`${playerName(previousDefender)} переводит ${cardLabel(played)} на ${playerName(state.defender)}.`);
-    render();
-    continueGame();
+    settlePlay(card, index, source, continueGame);
   }
 
   function buildThrowQueue() {
@@ -406,30 +447,54 @@
   }
 
   function pass(index) {
-    if (index !== state.active || state.phase !== "throw") return;
+    if (state.busy || stopped() || index !== state.active || state.phase !== "throw") return;
     log(`${playerName(index)} пасует.`);
     state.throwCursor += 1;
     advanceThrower();
   }
 
   function takeTable(index) {
-    if (index !== state.defender || state.phase !== "defend") return;
-    state.players[index].hand.push(...allTableCards());
-    state.players[index].hand = sortHand(state.players[index].hand);
-    log(`${playerName(index)} берёт ${state.table.length} карт.`);
+    if (state.busy || stopped() || index !== state.defender || state.phase !== "defend") return;
+    log(`${playerName(index)} берёт ${allTableCards().length} карт.`);
     finishRound(false);
   }
 
   function finishRound(defended) {
+    if (state.phase === "resolve") return;
+    state.busy = true;
+    state.phase = "resolve";
+    state.active = -1;
+    state.resolveText = defended ? "Бито. Карты уходят в сброс." : `${playerName(state.defender)} забирает карты со стола.`;
+    render();
+    queueStep(() => {
+      animateTableCleanup(defended);
+      queueStep(() => {
+        for (const flight of [...state.flights]) flight.finish();
+        completeRound(defended);
+      }, reducedMotion() ? 300 : 550 + allTableCards().length * 35);
+    }, 900);
+  }
+
+  function completeRound(defended) {
+    const oldAttacker = state.attacker, oldDefender = state.defender;
     if (defended) {
       state.discard.push(...allTableCards());
-      renderDiscardStack();
-      animateTableCleanup();
-      state.attacker = nextPlayerWithCards(state.defender);
+    } else {
+      state.players[oldDefender].hand.push(...allTableCards());
     }
     state.table = [];
+    // Refill the attacking side first and the defender last.
+    for (let offset = 0; offset < state.players.length; offset += 1) {
+      const index = (oldAttacker + offset) % state.players.length;
+      if (index === oldDefender || state.players[index].out) continue;
+      while (state.players[index].hand.length < state.handLimit && state.deck.length) drawCard(state.players[index]);
+    }
+    while (state.players[oldDefender].hand.length < state.handLimit && state.deck.length) drawCard(state.players[oldDefender]);
+    state.players.forEach(player => { player.hand = sortHand(player.hand); });
+    for (let offset = 0; offset < state.players.length; offset += 1) registerExit((oldAttacker + offset) % state.players.length);
+    state.busy = false;
+    state.attacker = defended ? oldDefender : nextPlayerWithCards(oldDefender);
     if (state.players[state.attacker].out) state.attacker = nextPlayerWithCards(state.attacker);
-    drawToLimit(state.attacker);
     if (checkGameOver()) return;
     state.roundExits = [];
     state.defender = nextPlayerWithCards(state.attacker);
@@ -465,6 +530,7 @@
   }
 
   function finishGame(result) {
+    cancelActivity();
     state.phase = "finished";
     state.active = -1;
     state.result = result;
@@ -487,6 +553,8 @@
     $("result-wins").textContent = state.stats.wins;
     $("result-games").textContent = state.stats.games;
     modal.hidden = false;
+    $("game-screen").inert = true;
+    $("play-again").focus();
   }
 
   function profile() { return AI_LEVELS[state.config.botLevel - 1]; }
@@ -495,19 +563,33 @@
     return player.hand.filter(candidate => candidate.id !== card.id && candidate.rank === card.rank).length;
   }
 
-  function unseenRankPressure(card, level) {
-    if (state.config.fairPlay !== "tricks" || state.config.botLevel < 7) return 0;
-    const cardsStillInDeck = state.deck.filter(candidate => candidate.rank === card.rank).length;
-    return cardsStillInDeck * Math.min(8, level.reserve + 3);
+  function humanPressure() {
+    return state.players[0]?.out ? 0 : (state.config.botLevel - 1) / 9;
+  }
+
+  function throwProbability(index) {
+    if (!state.deck.length && state.players[index].hand.length === 1) return 1;
+    const base = profile().throwChance, focus = humanPressure();
+    return isHuman(state.defender) ? Math.min(.98, base + .16 * focus) : base * (1 - .85 * focus);
+  }
+
+  function transferProbability(index) {
+    const base = profile().transferBias, focus = humanPressure();
+    return isHuman(nextPlayerWithCards(index)) ? base + (1 - base) * focus : base * (1 - .85 * focus);
   }
 
   function attackScore(card, level, player) {
     const trumpCost = isTrump(card) ? level.trumpPenalty : 0;
     const tableBonus = state.table.length ? (tableRanks().has(card.rank) ? -12 : 0) : 0;
     const supportBonus = sameRankSupport(player, card) * Math.max(0, state.config.botLevel - 3) * -4;
-    const deckPressure = unseenRankPressure(card, level) * -1;
+    // Only the bot's hand and public cards/counts inform pressure; no hidden hands or deck faces.
+    const known = [...state.discard, ...allTableCards()].filter(candidate => candidate.rank === card.rank).length;
+    const focus = humanPressure();
+    const targetBias = isHuman(state.defender)
+      ? -focus * (sameRankSupport(player, card) * 12 + cardValue(card) * (state.players[0].hand.length <= 2 ? 10 : 4))
+      : focus * (isTrump(card) ? 35 : cardValue(card) * 2);
     const hesitation = Math.random() * (11 - state.config.botLevel) * 7;
-    return cardValue(card) * 8 + trumpCost + tableBonus + supportBonus + deckPressure + hesitation;
+    return cardValue(card) * 8 + trumpCost + tableBonus + supportBonus + known * level.reserve + targetBias + hesitation;
   }
 
   function defenseScore(card, attack, level) {
@@ -517,27 +599,28 @@
   }
 
   function bestCard(cards, scorer) {
-    return [...cards].sort((first, second) => scorer(first) - scorer(second))[0] || null;
+    return cards.map(card => ({ card, score: scorer(card) })).sort((a, b) => a.score - b.score)[0]?.card || null;
   }
 
   function botMove() {
     const index = state.active;
-    if (state.phase === "finished" || isHuman(index)) return;
+    if (state.busy || stopped() || !["attack", "throw", "defend"].includes(state.phase) || isHuman(index) || !state.players[index]) return;
     const bot = state.players[index];
     const level = profile();
     if (state.phase === "attack" || state.phase === "throw") {
       const options = bot.hand.filter(canAttack);
       if (!options.length) { if (state.phase === "throw") pass(index); return; }
-      if (state.phase === "throw" && Math.random() > level.throwChance) { pass(index); return; }
+      if (state.phase === "throw" && Math.random() >= throwProbability(index)) { pass(index); return; }
       const card = bestCard(options, option => attackScore(option, level, bot));
       playAttack(index, card);
       return;
     }
     if (state.phase === "defend") {
       const attack = firstUncovered();
+      if (!attack) { beginThrowing(); return; }
       const defenses = bot.hand.filter(card => canDefend(card, attack.attack));
       const transfers = bot.hand.filter(card => canTransfer(card, index));
-      const shouldTransfer = transfers.length && (defenses.length === 0 || Math.random() < level.transferBias);
+      const shouldTransfer = transfers.length && (defenses.length === 0 || Math.random() < transferProbability(index));
       if (shouldTransfer) { transfer(index, bestCard(transfers, card => attackScore(card, level, bot))); return; }
       if (defenses.length) { playDefense(index, bestCard(defenses, card => defenseScore(card, attack.attack, level))); return; }
       takeTable(index);
@@ -545,9 +628,12 @@
   }
 
   function continueGame() {
-    if (state.phase === "finished" || isHuman(state.active)) return;
-    clearTimeout(state.botTimer);
-    state.botTimer = setTimeout(botMove, 520);
+    if (state.busy || state.pending || !["attack", "throw", "defend"].includes(state.phase) || isHuman(state.active)) return;
+    const phase = state.phase, index = state.active;
+    const base = PACES[$("bot-pace").value] || PACES.normal;
+    const delay = base + Math.floor(Math.random() * 350) + (isHuman(state.defender) ? 250 : 0);
+    queueStep(() => { if (state.phase === phase && state.active === index) botMove(); }, delay);
+    renderStatus();
   }
 
   function cardLabel(card) { return `${card.rank}${card.suit}`; }
@@ -564,7 +650,7 @@
   }
 
   function humanCanUse(card) {
-    if (state.active !== humanIndex()) return false;
+    if (state.busy || stopped() || state.active !== humanIndex()) return false;
     if (state.phase === "attack" || state.phase === "throw") return canAttack(card);
     if (state.phase === "defend") return Boolean(firstUncovered() && (canDefend(card, firstUncovered().attack) || canTransfer(card)));
     return false;
@@ -579,17 +665,25 @@
   }
 
   function statusText() {
+    if (state.paused) return "Пауза. Нажмите «Продолжить», когда будете готовы.";
+    if (state.phase === "resolve") return state.resolveText;
+    if (state.busy) return "Карта разыгрывается…";
     if (state.phase === "finished") return state.log[0] || "Партия завершена.";
-    if (state.phase === "attack") return `${playerName(state.active)} атакует.`;
-    if (state.phase === "defend") return `${playerName(state.defender)} отбивается.`;
-    return `${playerName(state.active)} может подкинуть карту или пасовать.`;
+    if (isHuman(state.active)) {
+      if (state.selectedCardId) return "Карта для перевода выбрана. Нажмите «Перевести».";
+      if (state.phase === "attack") return "Ваш ход: выберите карту для атаки.";
+      if (state.phase === "defend") return firstUncovered() ? `Ваш ход: отбейте ${cardLabel(firstUncovered().attack)} или возьмите карты.` : "Все карты отбиты. Проверяем подкидывание…";
+      return "Ваш ход: подкиньте карту или нажмите «Пас».";
+    }
+    const target = isHuman(state.defender) ? "на вас" : `на ${playerName(state.defender)}`;
+    return state.phase === "defend" ? `${playerName(state.active)} думает, как отбиться…` : `${playerName(state.active)} обдумывает ${state.phase === "throw" ? "подкидывание" : "атаку"} ${target}…`;
   }
 
   function ruleSummary() {
     const variant = state.config.variant === "transfer" ? "переводной" : "подкидной";
     const throwers = state.config.throwerScope === "all" ? "подкидывают все" : "подкидывают соседи";
     const mode = state.config.fairPlay === "tricks" ? "с хитростями" : "честная игра";
-    return `${state.config.deckSize} карт · ${variant} · ${throwers} · ${mode} · ИИ ${state.config.botLevel}: ${profile().name}`;
+    return `${state.config.deckSize} карт · ${variant} · ${throwers} · ${mode} · ИИ ${state.config.botLevel}: ${profile().name} · приоритет человека ${Math.round(humanPressure() * 100)}%`;
   }
 
   function renderOpponents() {
@@ -600,7 +694,7 @@
       const item = document.createElement("div");
       item.className = `opponent${player.out ? " out" : ""}${actualIndex === state.active ? " active" : ""}${actualIndex === state.defender ? " defender" : ""}`;
       item.dataset.playerIndex = actualIndex;
-      const status = player.out ? `${placeLabel(player.place)} · вышел из игры` : `${player.hand.length} карт · ИИ ${state.config.botLevel}`;
+      const status = player.out ? `${placeLabel(player.place)} · вышел из игры` : `${player.hand.length} карт${actualIndex === state.active && !state.busy ? " · думает…" : ""}`;
       item.innerHTML = `<span class="opponent-name">${player.name}</span><span class="opponent-meta">${status}</span>`;
       area.appendChild(item);
     });
@@ -621,6 +715,7 @@
 
   function renderHand() {
     const hand = $("human-hand");
+    const focusedId = document.activeElement?.dataset?.cardId;
     hand.innerHTML = "";
     const human = state.players[humanIndex()];
     if (human.out) {
@@ -635,14 +730,40 @@
       hand.appendChild(element);
     });
     $("hand-counter").textContent = `${human.hand.length} карт`;
+    if (focusedId && !state.busy) {
+      const focusTarget = [...hand.querySelectorAll("[data-card-id]")].find(node => node.dataset.cardId === focusedId && !node.disabled);
+      focusTarget?.focus({ preventScroll: true });
+    }
   }
 
   function renderActions() {
-    const humanTurn = state.active === humanIndex();
+    const humanTurn = !state.busy && !stopped() && state.active === humanIndex();
     const selected = state.players[humanIndex()].hand.find(card => card.id === state.selectedCardId);
     $("pass-button").disabled = !(humanTurn && state.phase === "throw");
     $("take-button").disabled = !(humanTurn && state.phase === "defend");
     $("transfer-button").disabled = !(humanTurn && state.phase === "defend" && selected && canTransfer(selected));
+    $("transfer-button").hidden = state.config.variant !== "transfer";
+  }
+
+  function renderStatus() {
+    $("status").textContent = statusText();
+    $("status").classList.toggle("your-turn", !state.busy && !stopped() && isHuman(state.active));
+    $("pause-button").textContent = state.paused ? "Продолжить" : "Пауза";
+    $("pause-button").setAttribute("aria-pressed", String(state.paused));
+    $("pause-button").disabled = state.phase === "finished";
+    $("human-hand").setAttribute("aria-busy", String(state.busy));
+    for (const node of $("human-hand").querySelectorAll("[data-card-id]")) {
+      const card = state.players[0].hand.find(item => item.id === node.dataset.cardId);
+      node.disabled = !card || !humanCanUse(card);
+    }
+    renderActions();
+    const ready = !state.busy && !stopped() && isHuman(state.active);
+    if (ready && !state.humanReady && state.keyboardInput) {
+      const focusTarget = [...$("human-hand").querySelectorAll("[data-card-id]")].find(node => !node.disabled)
+        || [$("take-button"), $("pass-button")].find(node => !node.disabled);
+      focusTarget?.focus({ preventScroll: true });
+    }
+    state.humanReady = ready;
   }
 
   function renderHint() {
@@ -697,14 +818,50 @@
     renderHand();
     renderActions();
     renderHint();
+    renderStatus();
     const logElement = $("event-log");
     logElement.innerHTML = state.log.map(item => `<li>${item}</li>`).join("");
   }
 
   $("setup-form").addEventListener("submit", event => { event.preventDefault(); startGame(); });
-  $("new-game").addEventListener("click", () => { clearTimeout(state.botTimer); $("result-modal").hidden = true; $("game-screen").hidden = true; $("setup-screen").hidden = false; });
+  function backToSetup() {
+    cancelActivity();
+    state.phase = "setup";
+    state.paused = false;
+    $("result-modal").hidden = true;
+    $("game-screen").hidden = true;
+    $("game-screen").inert = false;
+    $("setup-screen").hidden = false;
+    $("deck-size").focus();
+  }
+  $("new-game").addEventListener("click", () => {
+    const wasPaused = state.paused;
+    setPaused(true);
+    if (state.phase === "finished" || window.confirm("Завершить текущую партию и вернуться к настройкам?")) backToSetup();
+    else setPaused(wasPaused);
+  });
   $("play-again").addEventListener("click", startGame);
-  $("back-to-setup").addEventListener("click", () => { $("result-modal").hidden = true; $("game-screen").hidden = true; $("setup-screen").hidden = false; });
+  $("back-to-setup").addEventListener("click", backToSetup);
+  $("pause-button").addEventListener("click", () => setPaused(!state.paused));
+  $("bot-pace").addEventListener("change", () => {
+    if (!state.busy && state.pending) { clearTimeout(state.botTimer); state.pending = null; continueGame(); }
+  });
+  document.addEventListener("visibilitychange", () => setPaused(state.paused));
+  window.addEventListener("resize", () => { for (const flight of [...state.flights]) flight.finish(); });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Tab") state.keyboardInput = true;
+    if (!$("result-modal").hidden && event.key === "Tab") {
+      event.preventDefault();
+      (document.activeElement === $("play-again") ? $("back-to-setup") : $("play-again")).focus();
+    }
+  });
+  document.addEventListener("pointerdown", () => { state.keyboardInput = false; });
+  function describeDifficulty() {
+    const level = Number($("bot-level").value), focus = Math.round((level - 1) / 9 * 100);
+    $("ai-description").textContent = `Приоритет атак против вас: ${focus}%. Чем выше сложность, тем чаще боты давят на человека и берегут карты друг против друга. Скрытые карты им не видны. Темп ходов выбирается отдельно в партии.`;
+  }
+  $("bot-level").addEventListener("change", describeDifficulty);
+  $("bot-level").setAttribute("aria-describedby", "ai-description");
   $("pass-button").addEventListener("click", () => pass(humanIndex()));
   $("take-button").addEventListener("click", () => takeTable(humanIndex()));
   $("transfer-button").addEventListener("click", () => {
@@ -712,4 +869,5 @@
     if (card) transfer(humanIndex(), card);
   });
   restoreStats();
+  describeDifficulty();
 })();

@@ -109,7 +109,18 @@ button.card { text-align: left; }
 .human-hand .card:first-child { margin-left: 0; }
 .human-hand .card.playable:hover { transform: translateY(-14px); box-shadow: 0 12px 18px rgba(0,0,0,.25); }
 .human-hand .card.selected { transform: translateY(-18px); outline: 3px solid var(--accent); z-index: 2; }
-.human-hand .card:disabled { cursor: default; opacity: .55; }
+.human-hand .card:disabled { cursor: default; opacity: .82; }
+.human-hand .card:focus-visible { position: relative; z-index: 4; }
+.human-hand { padding-top: 24px; justify-content: safe center; }
+.card.playable { border-color: #e3ba50; box-shadow: 0 5px 10px rgba(0,0,0,.22), 0 0 0 1px #e3ba50; }
+.status.your-turn { color: #fff2b6; text-shadow: 0 1px 3px #10251d; }
+.status { min-height: 40px; line-height: 1.4; }
+.ai-description { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.pace-bar { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; color: var(--muted); font-size: 13px; }
+.pace-bar select { width: 160px; min-height: 44px; }
+.pace-bar button { padding: 8px 16px; }
+.action-bar { position: sticky; bottom: 10px; z-index: 5; background: #172236ed; padding: 8px; border: 1px solid #46638d; border-radius: 14px; }
+.result-card { max-height: calc(100dvh - 40px); overflow: auto; }
 .out-message { margin: auto; color: var(--success); font-size: 14px; font-weight: 800; }
 
 .action-bar { justify-content: center; }

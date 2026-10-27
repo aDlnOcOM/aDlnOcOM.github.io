@@ -20,21 +20,23 @@
         <label><span>Завершение</span><select id="finish-rule" name="finishRule"><option value="classic" selected>Классика</option><option value="draw">Ничья при равенстве</option></select></label>
         <label><span>Игроков</span><select id="player-count" name="playerCount"><option value="2">2 игрока</option><option value="3">3 игрока</option><option value="4" selected>4 игрока</option><option value="5">5 игроков</option><option value="6">6 игроков</option><option value="7">7 игроков</option><option value="8">8 игроков</option></select></label>
         <label class="wide-control"><span>Сложность ботов</span><select id="bot-level" name="botLevel"><option value="1">1 · Новички</option><option value="2">2 · Осторожные</option><option value="3">3 · Любители</option><option value="4">4 · Игроки клуба</option><option value="5" selected>5 · Опытные</option><option value="6">6 · Тактики</option><option value="7">7 · Мастера</option><option value="8">8 · Эксперты</option><option value="9">9 · Гроссмейстеры</option><option value="10">10 · Непобедимые</option></select></label>
+        <p id="ai-description" class="ai-description wide-control"></p>
         <button class="primary-button wide-control" type="submit">Начать партию</button>
       </form>
     </section>
 
-    <section id="game-screen" class="game-screen" hidden aria-live="polite">
+    <section id="game-screen" class="game-screen" hidden>
       <header class="game-header">
         <div><p id="round-label" class="eyebrow">Раунд 1</p><h1>Дурак</h1></div>
         <div class="header-actions"><span id="deck-counter" class="info-chip">Колода: 0</span><span id="win-counter" class="info-chip">Победы: 0</span><span id="place-counter" class="info-chip">Место: —</span><button id="new-game" class="icon-button" type="button" title="Новая партия" aria-label="Новая партия">↻</button></div>
       </header>
       <p id="rule-summary" class="rule-summary"></p>
+      <div class="pace-bar"><label for="bot-pace">Темп ботов</label><select id="bot-pace"><option value="calm">Спокойный</option><option value="normal" selected>Обычный</option><option value="brisk">Бодрый</option></select><button id="pause-button" class="secondary-button" type="button" aria-pressed="false">Пауза</button></div>
       <section id="opponents" class="opponents" aria-label="Соперники"></section>
       <section class="table-area" aria-label="Игровой стол">
         <div class="stock-zone" aria-label="Колода и козырь"><div id="deck-stack" class="deck-stack" aria-label="Остаток колоды"></div><div id="trump-card" class="trump-card" aria-label="Козырь"></div></div>
         <div class="discard-zone" aria-label="Отбитые карты"><div id="discard-stack" class="discard-stack" aria-label="Стопка бито"></div><span>Бито</span></div>
-        <p id="status" class="status">Подготовка партии…</p>
+        <p id="status" class="status" role="status" aria-live="polite" aria-atomic="true">Подготовка партии…</p>
         <div id="hint" class="hint" hidden></div>
         <div id="table" class="table"></div>
         <div id="table-empty" class="table-empty">На столе пока нет карт</div>
