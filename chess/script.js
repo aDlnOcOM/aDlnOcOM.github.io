@@ -30,6 +30,7 @@
   const PREFERENCES_KEY = "chess-preferences-v1";
 
   const state = {
+    enabled: true,
     board: [],
     turn: "w",
     selected: null,
@@ -109,6 +110,7 @@
 
   function init() {
     clearTimers();
+    if (!state.enabled) return;
     state.board = freshBoard();
     state.turn = "w";
     state.selected = null;
@@ -131,6 +133,7 @@
     render();
     renderMoveHistory();
     syncReplayControls();
+    notifyClassic("reset");
     if (state.playerColor === "b") aiMove();
   }
 
@@ -950,7 +953,7 @@
   }
 
   function aiMove(delay = 500) {
-    if (state.gameOver) return;
+    if (!state.enabled || state.gameOver) return;
     const color = botColor();
     const level = currentDifficulty();
     getElement("thinking").textContent = level.engine === "stockfish" || level.engine === "alex-d-leotis"
@@ -1083,6 +1086,7 @@
     render();
     renderMoveHistory();
     syncReplayControls();
+    notifyClassic("undo");
   }
 
   function syncReplayControls() {
@@ -1129,6 +1133,7 @@
     state.possible = [];
     state.turn = enemy(state.turn);
     recordMove(move, mover);
+    notifyClassic("move", { mover: isWhite(mover) ? "w" : "b" });
     render();
     renderMoveHistory();
     playMoveAnimation(animation);
@@ -1139,6 +1144,7 @@
   }
 
   function endGame(result) {
+    clearTimers();
     state.gameOver = true;
     const status = getElement("status");
     if (result === "win" && state.difficulty < DIFFICULTY_LEVELS.length - 1) {
@@ -1160,6 +1166,7 @@
     getElement("restart").style.display = "inline-block";
     renderMoveHistory();
     syncReplayControls();
+    notifyClassic("end");
   }
 
   function updateStatus() {
@@ -1293,7 +1300,7 @@
   }
 
   function onSquareClick(event) {
-    if (state.gameOver || state.turn !== state.playerColor) return;
+    if (!state.enabled || state.gameOver || state.turn !== state.playerColor) return;
     const [row, col] = toBoard(Number(event.currentTarget.dataset.row), Number(event.currentTarget.dataset.col));
     const move = state.possible.find(candidate => candidate.tr === row && candidate.tc === col);
     if (move) { doMove(move); return; }
@@ -1354,6 +1361,27 @@
     applyTheme();
     savePreferences();
   });
+  function classicInfo() {
+    return { turn: state.turn, playerColor: state.playerColor, gameOver: state.gameOver, moves: state.moveHistory.length };
+  }
+
+  function notifyClassic(action, extra = {}) {
+    window.dispatchEvent(new CustomEvent("chess:classic", { detail: { action, ...classicInfo(), ...extra } }));
+  }
+
+  window.ClassicChess = {
+    activate() { state.enabled = true; init(); },
+    deactivate() { state.enabled = false; clearTimers(); },
+    info: classicInfo,
+    timeout(color) {
+      if (state.gameOver || !state.enabled) return;
+      const opponent = enemy(color);
+      const pieces = state.board.flat().filter(piece => piece && owns(piece, opponent) && piece.toLowerCase() !== "k");
+      endGame(!pieces.length ? "draw" : color === state.playerColor ? "lose" : "win");
+      state.finalStatus = !pieces.length ? "Время вышло · ничья: у соперника нет материала для мата" : `Время вышло · ${opponent === "w" ? "белые" : "чёрные"} победили`;
+      getElement("status").textContent = state.finalStatus;
+    }
+  };
   restorePreferences();
   init();
 })();
