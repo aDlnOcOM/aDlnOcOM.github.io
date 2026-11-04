@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Шахматы</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="modes/modes.css">
 </head>
 <body>
   <main id="wrap">
@@ -14,8 +15,19 @@
         <button id="settings-toggle" class="icon-button" type="button" aria-controls="settings" aria-expanded="false" aria-label="Открыть настройки" title="Настройки">⚙</button>
       </div>
     </header>
+    <nav id="mode-buttons" class="mode-buttons" aria-label="Режимы шахмат"></nav>
+    <section class="mode-overview" aria-labelledby="mode-title">
+      <div class="mode-title-row"><h2 id="mode-title">Классика</h2><span id="mode-badge">8 × 8</span></div>
+      <p id="mode-description">Обычные шахматы против локального бота.</p>
+      <div id="variant-options" class="variant-options" hidden>
+        <label for="variant-opponents">Соперники</label>
+        <select id="variant-opponents"><option value="bots">Локальные боты</option><option value="friends">Друзья за одним экраном</option></select>
+        <span id="variant-player-note">Вы играете белыми</span>
+      </div>
+      <p id="mode-engine-note" class="mode-engine-note" hidden>Варианты используют отдельного локального бота. Stockfish доступен в классике и блице.</p>
+    </section>
     <section id="settings" class="settings" aria-label="Настройки партии" hidden>
-      <output id="level-indicator" aria-live="polite" hidden>Уровень 1 из 10</output>
+      <output id="level-indicator" aria-live="polite" hidden>Уровень 1 из 13</output>
       <div id="settings-controls" class="settings-controls" hidden>
         <label class="setting-control" for="difficulty">
           <span>Сложность соперника</span>
@@ -50,11 +62,19 @@
     <div class="game-workspace">
       <section class="board-column" aria-label="Игровое поле">
         <div id="status">Ваш ход</div>
+        <div id="blitz-clocks" class="blitz-clocks" aria-label="Часы блица 3 плюс 2" hidden>
+          <div class="clock" data-clock="w"><span>Белые</span><output id="clock-white">3:00</output></div>
+          <span class="clock-format">3 + 2</span>
+          <div class="clock" data-clock="b"><span>Чёрные</span><output id="clock-black">3:00</output></div>
+        </div>
         <div id="board" role="grid" aria-label="Шахматная доска"></div>
+        <div id="variant-board" class="variant-board" hidden></div>
+        <div id="promotion-choice" class="promotion-choice" role="group" aria-label="Превращение пешки" hidden></div>
         <div id="thinking" aria-live="polite"></div>
         <div id="controls">
           <button id="switch" type="button">Сменить сторону</button>
           <button id="restart" type="button">Заново</button>
+          <button id="variant-restart" class="mode-control" type="button" hidden>Новая партия</button>
         </div>
       </section>
       <aside class="move-history" aria-labelledby="history-title">
@@ -79,5 +99,6 @@
     </div>
   </main>
   <script src="script.js"></script>
+  <script type="module" src="modes/app.mjs"></script>
 </body>
 </html>
