@@ -39,7 +39,7 @@ export function polygonCell(cell, state, context, points, center, fontSize) {
   group.append(svg("polygon", { points: points.map(point => point.join(",")).join(" ") }));
   const title = svg("title"); title.textContent = cellLabel(cell, piece); group.append(title);
   if (piece) {
-    const figure = svg("text", { x: center[0], y: center[1], "font-size": fontSize, class: `variant-piece side-${owner(piece)}`, "aria-hidden": "true" });
+    const figure = svg("text", { x: center[0], y: center[1], style: `font-size:${fontSize}px`, class: `variant-piece side-${owner(piece)}`, "aria-hidden": "true" });
     figure.textContent = SYMBOLS[type(piece)]; group.append(figure);
   } else if (context.targets.has(cell.id)) group.append(svg("circle", { cx: center[0], cy: center[1], r: fontSize / 8, class: "variant-dot" }));
   return group;

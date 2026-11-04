@@ -263,3 +263,14 @@ test("blitz undo restores a clock snapshot without accumulating increments", () 
 test("clock formatting rounds upwards and never shows negative time", () => {
   assert.equal(clockText(180000), "3:00"); assert.equal(clockText(1), "0:01"); assert.equal(clockText(-20), "0:00");
 });
+
+test("repetition ignores irrelevant knight history but preserves castling rights", () => {
+  const state = standardInitial();
+  assert.equal(positionKey(state), positionKey({ ...state, moved: ["1,0", "2,2"] }));
+  assert.notEqual(positionKey(state), positionKey({ ...state, moved: ["4,0"] }));
+});
+
+test("Glinski repetition ignores a bishop's move history", () => {
+  const state = RULES.glinski.initial();
+  assert.equal(positionKey(state), positionKey({ ...state, moved: ["0,3", "1,1"] }));
+});

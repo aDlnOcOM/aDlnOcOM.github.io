@@ -11,7 +11,7 @@ export function checked(state, geometry, color, pseudo) {
   return !king || attacked(state, geometry, king, enemy(color), pseudo);
 }
 
-export function safeMoves(state, geometry, pseudo, apply, specials = () => [], promotion = move => [move], check = color => checked(state, geometry, color, pseudo)) {
+export function safeMoves(state, geometry, pseudo, apply, specials = () => [], promotion = move => [move], check = null) {
   const moves = [];
   for (const from of Object.keys(state.board)) {
     if (owner(state.board[from]) !== state.turn) continue;
@@ -19,7 +19,7 @@ export function safeMoves(state, geometry, pseudo, apply, specials = () => [], p
       if (type(state.board[move.to]) === "k") continue;
       for (const candidate of promotion(move, state, geometry)) {
         const next = apply(state, candidate);
-        if (!check(state.turn, next)) moves.push(candidate);
+        if (!(check ? check(state.turn, next) : checked(next, geometry, state.turn, pseudo))) moves.push(candidate);
       }
     }
   }

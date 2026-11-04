@@ -34,5 +34,14 @@ export function movePiece(state, move) {
 }
 
 export function positionKey(state) {
-  return JSON.stringify([Object.entries(state.board).sort(), state.turn, state.ep, [...state.moved].sort()]);
+  const relevant = [];
+  if (state.mode === "atomic" || state.mode === "standard") {
+    for (const y of [0, 7]) for (const x of [0, 4, 7]) relevant.push(`${x},${y}`);
+  } else if (state.mode === "millennium") {
+    for (const [z, y] of [[0, 0], [2, 7]]) for (const x of [0, 4, 7]) relevant.push(`${z},${x},${y}`);
+    for (const [id, piece] of Object.entries(state.board)) if (type(piece) === "p") relevant.push(id);
+  } else if (state.mode === "three") {
+    for (let sector = 0; sector < 3; sector += 1) for (const x of [0, 4, 7]) relevant.push(`${sector},${x},0`);
+  }
+  return JSON.stringify([Object.entries(state.board).sort(), state.turn, state.ep, relevant.filter(id => state.moved.includes(id)).sort()]);
 }

@@ -1,4 +1,4 @@
-import { owner, type, VALUES, positionKey } from "./core.mjs";
+import { type, VALUES, positionKey } from "./core.mjs";
 import { evaluateVariant, searchProfile } from "./evaluation.mjs";
 
 export function chooseVariantMove(state, rules, difficulty = 5) {
@@ -16,7 +16,13 @@ export function chooseVariantMove(state, rules, difficulty = 5) {
     if (result) return result.winner ? (result.winner === perspective ? 100000 - ply : -100000 + ply) : 0;
     if (!depth) return evaluateVariant(position, rules, perspective);
     const key = `${positionKey(position)}:${depth}:${perspective}`;
-    if (table.has(key)) return table.get(key);
+    const cached = table.get(key), originalAlpha = alpha, originalBeta = beta;
+    if (cached) {
+      if (cached.bound === "exact") return cached.score;
+      if (cached.bound === "lower") alpha = Math.max(alpha, cached.score);
+      if (cached.bound === "upper") beta = Math.min(beta, cached.score);
+      if (alpha >= beta) return cached.score;
+    }
     const maximizing = position.turn === perspective;
     let best = maximizing ? -Infinity : Infinity, cut = false;
     const moves = rules.legal(position);
@@ -28,8 +34,23 @@ export function chooseVariantMove(state, rules, difficulty = 5) {
       if (maximizing) alpha = Math.max(alpha, best); else beta = Math.min(beta, best);
       if (alpha >= beta) { cut = true; break; }
     }
-    if (!cut && table.size < 12000) table.set(key, best);
+    if (table.size < 12000) table.set(key, { score: best, bound: best <= originalAlpha ? "upper" : best >= originalBeta ? "lower" : "exact" });
     return best;
+  }
+  function searchThree(position, depth, ply) {
+    nodes += 1;
+    if (performance.now() > deadline) throw timeout;
+    const colors = ["w", "r", "b"], result = rules.outcome(position);
+    if (result) return Object.fromEntries(colors.map(color => [color, result.winner ? (result.winner === color ? 100000 - ply : -100000 + ply) : 0]));
+    if (!depth) return Object.fromEntries(colors.map(color => [color, evaluateVariant(position, rules, color)]));
+    const moves = rules.legal(position);
+    if (!moves.length) return searchThree({ ...position, turn: colors[(colors.indexOf(position.turn) + 1) % 3] }, depth - 1, ply + 1);
+    let selected = null;
+    for (const move of ordered(position, moves)) {
+      const scores = searchThree(rules.apply(position, move), depth - 1, ply + 1);
+      if (!selected || scores[position.turn] > selected[position.turn]) selected = scores;
+    }
+    return selected;
   }
   let best = { move: ordered(state, initial)[0], depth: 0, nodes: 0 };
   for (let depth = 1; depth <= profile.depth; depth += 1) {
@@ -37,7 +58,7 @@ export function chooseVariantMove(state, rules, difficulty = 5) {
       let score = -Infinity, selected = best.move, alpha = -Infinity;
       for (const move of ordered(state, initial, best.move)) {
         const next = rules.apply(state, move);
-        const candidate = search(next, depth - 1, alpha, Infinity, state.turn, 1);
+        const candidate = state.mode === "three" ? searchThree(next, depth - 1, 1)[state.turn] : search(next, depth - 1, alpha, Infinity, state.turn, 1);
         if (candidate > score) { score = candidate; selected = move; }
         alpha = Math.max(alpha, score);
       }

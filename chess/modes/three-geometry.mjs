@@ -6,7 +6,7 @@ export const threeId = (sector, x, y) => `${sector},${x},${y}`;
 /** Six quadrilateral patches, welded by shared edges into a 96-cell hexagon. */
 export function threeGeometry() {
   const vertices = Array.from({ length: 6 }, (_, i) => {
-    const angle = Math.PI / 3 * i + Math.PI / 3;
+    const angle = Math.PI * 2 / 3 - Math.PI / 3 * i;
     return [Math.cos(angle), Math.sin(angle)];
   });
   const cells = [];

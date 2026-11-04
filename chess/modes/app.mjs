@@ -151,6 +151,8 @@ function selectMode(next) {
   if (!MODE_BY_ID[next]) next = "classic";
   cancelBot(); classic.deactivate(); clock.stop();
   mode = next; rules = RULES[mode] || null;
+  if (mode !== "three" && human === "r") human = "w";
+  flipped = human === "b";
   const description = MODE_BY_ID[mode];
   document.body.dataset.mode = mode;
   element("mode-title").textContent = description.name; element("mode-badge").textContent = description.badge;
