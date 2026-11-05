@@ -196,6 +196,11 @@ element("variant-board").addEventListener("keydown", event => {
     cells[Math.max(0, Math.min(cells.length - 1, index + direction))]?.focus();
   }
 });
+element("promotion-choice").addEventListener("keydown", event => {
+  if (event.key !== "Escape") return;
+  element("promotion-choice").hidden = true;
+  if (selected) element("variant-board").querySelector(`[data-cell="${selected}"]`)?.focus();
+});
 
 element("variant-opponents").addEventListener("change", event => { opponents = event.target.value; selectMode(mode); });
 element("variant-restart").addEventListener("click", restartVariant);

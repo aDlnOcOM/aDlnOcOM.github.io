@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { RULES } from "../modes/rules.mjs";
 import { newState, movePiece, positionKey } from "../modes/core.mjs";
-import { standardInitial, standardLegal, squareBoard } from "../modes/standard.mjs";
+import { standardInitial, standardLegal } from "../modes/standard.mjs";
 import { atomicApply } from "../modes/atomic-explosion.mjs";
 import { atomicCheck } from "../modes/atomic-safety.mjs";
 import { glinskiPseudo } from "../modes/glinski-moves.mjs";
@@ -273,4 +273,50 @@ test("repetition ignores irrelevant knight history but preserves castling rights
 test("Glinski repetition ignores a bishop's move history", () => {
   const state = RULES.glinski.initial();
   assert.equal(positionKey(state), positionKey({ ...state, moved: ["0,3", "1,1"] }));
+});
+
+test("en passant cannot expose a horizontal rook attack on its own king", () => {
+  const state = newState("standard", { "4,4": "wk", "5,4": "wp", "6,4": "bp", "7,4": "br", "0,7": "bk" }, { ep: { target: "6,5", capture: "6,4", color: "b" } });
+  assert.equal(has(standardLegal(state), "5,4", "6,5"), false);
+});
+
+test("Glinski en passant removes an enemy pawn from the adjacent file", () => {
+  const rules = RULES.glinski;
+  const state = newState("glinski", { "0,5": "wk", "0,-5": "bk", "-1,-1": "bp", "0,0": "wp" }, { turn: "b" });
+  const double = rules.legal(state).find(move => move.from === "-1,-1" && move.to === "-1,1");
+  assert.ok(double); const next = rules.apply(state, double);
+  const capture = rules.legal(next).find(move => move.from === "0,0" && move.to === "-1,0");
+  assert.equal(capture.capture, "-1,1");
+  assert.equal(rules.apply(next, capture).board["-1,1"], undefined);
+});
+
+test("Millennium castling moves both pieces on the original level", () => {
+  const rules = RULES.millennium;
+  const state = newState("millennium", { "0,4,0": "wk", "0,7,0": "wr", "2,4,7": "bk" });
+  const castle = rules.legal(state).find(move => move.rook);
+  assert.equal(castle.to, "0,6,0");
+  const after = rules.apply(state, castle);
+  assert.equal(after.board["0,5,0"], "wr"); assert.equal(after.board["0,7,0"], undefined);
+});
+
+test("three-player castling never crosses a sector seam", () => {
+  const rules = RULES.three;
+  const state = newState("three", { "0,4,0": "wk", "0,7,0": "wr", "1,4,0": "rk", "2,4,0": "bk" });
+  const castle = rules.legal(state).find(move => move.rook);
+  assert.equal(castle.to, "0,6,0"); assert.equal(castle.rook.to, "0,5,0");
+});
+
+test("three-player pawn offers four promotions at either enemy back rank", () => {
+  const rules = RULES.three;
+  for (const sector of [1, 2]) {
+    const state = newState("three", { "0,4,0": "wk", "1,4,0": "rk", "2,4,0": "bk", [`${sector},0,1`]: "wp" });
+    assert.equal(rules.legal(state).filter(move => move.to === `${sector},0,0` && move.promotion).length, 4);
+  }
+});
+
+test("atomic rejects opening a queen blast attack after a seemingly normal capture", () => {
+  const rules = RULES.atomic;
+  let state = rules.initial();
+  for (const [from, to] of [["4,1", "4,3"], ["3,6", "3,4"]]) state = rules.apply(state, rules.legal(state).find(move => move.from === from && move.to === to));
+  assert.equal(has(rules.legal(state), "4,3", "3,4"), false);
 });

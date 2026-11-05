@@ -24,7 +24,7 @@ export function chooseVariantMove(state, rules, difficulty = 5) {
       if (alpha >= beta) return cached.score;
     }
     const maximizing = position.turn === perspective;
-    let best = maximizing ? -Infinity : Infinity, cut = false;
+    let best = maximizing ? -Infinity : Infinity;
     const moves = rules.legal(position);
     if (!moves.length) return evaluateVariant(position, rules, perspective);
     for (const move of ordered(position, moves)) {
@@ -32,7 +32,7 @@ export function chooseVariantMove(state, rules, difficulty = 5) {
       const score = search(next, depth - 1, alpha, beta, perspective, ply + 1);
       best = maximizing ? Math.max(best, score) : Math.min(best, score);
       if (maximizing) alpha = Math.max(alpha, best); else beta = Math.min(beta, best);
-      if (alpha >= beta) { cut = true; break; }
+      if (alpha >= beta) break;
     }
     if (table.size < 12000) table.set(key, { score: best, bound: best <= originalAlpha ? "upper" : best >= originalBeta ? "lower" : "exact" });
     return best;

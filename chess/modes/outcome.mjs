@@ -1,4 +1,4 @@
-import { enemy, owner, type } from "./core.mjs";
+import { enemy, type } from "./core.mjs";
 
 export function chessOutcome(state, legal, check, stalemateScore = null) {
   if (!legal(state).length) {
@@ -13,8 +13,4 @@ export function chessOutcome(state, legal, check, stalemateScore = null) {
 
 export function winnerLabel(result, colors) {
   return result.winner ? `${colors[result.winner]} победили · ${result.reason}` : `Ничья · ${result.reason}`;
-}
-
-export function material(state, color, values) {
-  return Object.values(state.board).reduce((score, piece) => score + (owner(piece) === color ? 1 : -1) * values[type(piece)], 0);
 }
