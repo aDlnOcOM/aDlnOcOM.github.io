@@ -1,0 +1,135 @@
+/* Приёмная использует цвета выбранной темы и оставляет место для чтения карточек. */
+.bureau-modal { width:min(1080px,calc(100vw - 40px)); overflow:hidden; }
+.bureau-card { display:flex; flex-direction:column; width:100%; height:min(880px,calc(100dvh - 56px)); min-height:0; }
+.bureau-header { position:relative; display:grid; grid-template-columns:1fr 400px; gap:0 20px; padding:24px 30px 22px; flex:none; }
+.bureau-header .modal-kicker,.bureau-header h2,.bureau-header > p { grid-column:1; }
+#bureau-title:focus { outline:none; }
+.bureau-header h2 { margin:8px 0; font:32px var(--serif); }
+.bureau-header > p { color:var(--muted); font-size:13px; margin:0; }
+.bureau-stats { display:grid; grid-template-columns:repeat(3,1fr); grid-column:2; grid-row:1/4; align-self:center; gap:14px; padding-right:30px; }
+.bureau-stats > div { display:grid; gap:5px; border-left:2px solid var(--line-strong); padding-left:14px; }
+.bureau-stats strong { font:28px var(--serif); color:var(--brass-light); }
+.bureau-stats span { color:var(--muted); font-size:11px; line-height:1.5; }
+.bureau-tabs { display:flex; border-block:1px solid var(--line); gap:4px; padding:0 24px; flex:none; overflow-x:auto; }
+.bureau-tabs button { background:none; color:var(--muted); border:0; border-bottom:2px solid transparent; padding:14px 12px; white-space:nowrap; font-size:12px; }
+.bureau-tabs [aria-selected="true"] { border-bottom-color:var(--brass); color:var(--brass-light); font-weight:600; }
+.bureau-tabs span { margin-left:5px; font-family:var(--mono); }
+.bureau-panel { padding:24px 30px; overflow-y:auto; overscroll-behavior:contain; flex:1; min-height:0; }
+.bureau-panel h3 { font:24px/1.3 var(--serif); margin:0 0 9px; }
+.bureau-selection > div:first-child > p { color:var(--muted); font-size:12px; margin:0; max-width:650px; line-height:1.7; }
+.bureau-selection { display:flex; align-items:start; gap:16px; margin-bottom:18px; }
+.bureau-selection > div:first-child { margin-right:auto; }
+.bureau-selection > .button { font-size:11px; flex:none; }
+.bureau-preference-details { max-width:280px; }
+.bureau-preference-details > summary { padding:12px; border:1px solid var(--line); border-radius:7px; color:var(--muted); font-size:11px; list-style:none; cursor:pointer; }
+.bureau-preference-details > summary::-webkit-details-marker { display:none; }
+.bureau-preference-details > summary > span { margin-left:7px; }
+.bureau-preference-details .bureau-preferences { margin-bottom:0; }
+.bureau-preferences { display:flex; align-items:end; flex-wrap:wrap; gap:14px 24px; margin:18px 0; }
+.bureau-preferences > label { display:grid; gap:6px; color:var(--muted); font-size:11px; }
+.bureau-preferences select { width:190px; padding:9px 12px; font-size:12px; }
+.bureau-preferences .bureau-timed-choice { display:flex; align-items:center; gap:9px; padding-bottom:10px; }
+.bureau-preferences .button { margin-left:auto; font-size:11px; }
+.bureau-welcome { display:flex; justify-content:space-between; align-items:center; gap:20px; padding:12px 18px; background:var(--accent-soft); border-radius:10px; margin-bottom:18px; }
+.bureau-welcome b { font-size:13px; }
+.bureau-welcome p { font-size:12px; color:var(--muted); margin:5px 0 0; line-height:1.6; }
+.bureau-welcome .button { flex-shrink:0; font-size:11px; }
+
+/* Поручения отличаются категорией, сферой и местом; время не ограничивает принятие обычного дела. */
+.bureau-offers { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
+.bureau-offer { display:flex; flex-direction:column; padding:22px; border:1px solid var(--line-strong); border-radius:12px; background:var(--panel); min-width:0; }
+.bureau-card-top { display:flex; align-items:start; justify-content:space-between; gap:10px; margin-bottom:18px; }
+.bureau-card-top .eyebrow { font-size:9px; line-height:1.7; }
+.bureau-card-top .tag { font-size:9px; white-space:nowrap; }
+.bureau-offer > p { color:var(--muted); font-size:13px; line-height:1.8; margin:0 0 20px; }
+.bureau-offer dl { margin:auto 0 20px; }
+.bureau-offer dl > div { padding-top:12px; border-top:1px solid var(--line); margin-top:12px; }
+.bureau-offer dt { font-size:10px; color:var(--muted); margin-bottom:5px; }
+.bureau-offer dd { margin:0; font-size:12px; line-height:1.6; overflow-wrap:anywhere; }
+.bureau-offer-foot { display:grid; gap:14px; }
+.bureau-offer-foot small { color:var(--brass-light); font-size:10px; line-height:1.5; }
+.bureau-offer-foot .button { width:100%; font-size:12px; }
+.bureau-risk { font-size:12px; line-height:1.7; padding:12px 16px; border-left:3px solid var(--brass); background:var(--accent-soft); }
+.bureau-footer { display:flex; align-items:center; flex-wrap:wrap; gap:10px; padding:15px 30px; border-top:1px solid var(--line); flex:none; }
+.bureau-footer > span { margin-right:auto; color:var(--muted); font-size:11px; }
+.bureau-footer .button { font-size:11px; }
+.bureau-empty { padding:30px 10px; max-width:620px; }
+.bureau-empty > p { color:var(--muted); font-size:14px; line-height:1.8; }
+
+/* История сохраняет конкретные последствия; знаки мастерства не зависят от календаря. */
+.bureau-distinctions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:16px 0 30px; }
+.bureau-distinction { display:flex; align-items:start; gap:14px; padding:18px; border:1px dashed var(--line-strong); border-radius:9px; color:var(--muted); }
+.bureau-distinction.is-earned { border-style:solid; border-color:var(--brass); background:var(--accent-soft); color:var(--cream); }
+.bureau-distinction > span { font:22px var(--serif); color:var(--brass-light); }
+.bureau-distinction b { font-size:13px; }
+.bureau-distinction p { font-size:12px; line-height:1.6; margin:7px 0; }
+.bureau-distinction small { color:var(--brass-light); font-size:10px; }
+.bureau-history,.bureau-shelf { display:grid; gap:14px; }
+.bureau-history-card { padding:22px; border:1px solid var(--line); border-radius:10px; background:var(--panel); }
+.bureau-history-card h3 { margin:10px 0; }
+.bureau-history-card p { font-size:13px; line-height:1.8; color:var(--muted); }
+.bureau-history-card > small { font-size:11px; color:var(--muted); }
+.bureau-history-card details { margin-top:15px; font-size:12px; color:var(--muted); }
+.bureau-case-code { font-family:var(--mono); overflow-wrap:anywhere; }
+#menu-bureau-button { margin-block:15px; width:100%; }
+
+/* Сводка после перерыва и небольшие отметки полезных действий в текущем деле. */
+.case-recap { padding:22px 25px; margin:0 0 24px; border:1px solid var(--line); border-radius:10px; background:var(--panel); }
+.case-recap h3 { font:21px var(--serif); margin:9px 0; }
+.case-recap > p { color:var(--muted); font-size:13px; line-height:1.8; margin:0 0 12px; }
+.case-milestones { display:flex; flex-wrap:wrap; gap:7px; margin:15px 0 0; padding:0; list-style:none; }
+.case-milestones li { font-size:10px; color:var(--brass-light); border:1px solid var(--line); border-radius:20px; padding:6px 10px; background:var(--accent-soft); }
+.case-recap .button { font-size:11px; }
+.interview-profile { padding:14px 26px; border-bottom:1px solid var(--line); color:var(--muted); font-size:11px; }
+.interview-profile p { margin:10px 0 0; line-height:1.7; font-size:12px; }
+.report-evidence-row { display:flex; align-items:center; gap:8px; border-bottom:1px solid var(--line); padding-right:12px; }
+.report-evidence-row .evidence-check { flex:1; border:0; min-width:0; }
+.report-evidence-row > button { flex:none; padding:7px 9px; font-size:10px; }
+
+/* Компактная приёмная остаётся читаемой на телефоне и при увеличенном масштабе. */
+@media (max-width:850px) {
+  .bureau-header { display:block; }
+  .bureau-stats { margin-top:16px; padding-right:0; }
+  .bureau-selection { flex-wrap:wrap; }
+  .bureau-selection > div:first-child { flex-basis:100%; }
+  .bureau-offers { grid-template-columns:1fr; }
+  .bureau-card-top { margin-bottom:12px; }
+  .bureau-offer dl { display:grid; grid-template-columns:1fr 1fr; gap:18px; margin-bottom:18px; }
+  .bureau-offer-foot { grid-template-columns:1fr auto; align-items:center; }
+  .bureau-offer-foot .button { width:auto; }
+}
+@media (max-width:520px) {
+  .bureau-modal { width:calc(100vw - 16px); }
+  .bureau-card { height:calc(100dvh - 26px); }
+  .bureau-header { padding:21px 18px 16px; }
+  .bureau-header h2 { font-size:27px; }
+  .bureau-header > p { font-size:11px; line-height:1.6; }
+  .bureau-header > p { display:none; }
+  .bureau-selection { gap:10px; margin-bottom:14px; }
+  .bureau-selection h3 { font-size:20px; }
+  .bureau-selection > div:first-child > p { display:none; }
+  .bureau-selection > .button { font-size:10px; padding:11px 9px; }
+  .bureau-preference-details > summary { font-size:10px; padding:12px 9px; }
+  .bureau-stats { gap:7px; margin-top:14px; }
+  .bureau-stats > div { display:block; padding-left:9px; }
+  .bureau-stats strong { display:block; font-size:23px; }
+  .bureau-stats span { font-size:9px; }
+  .bureau-tabs { padding-inline:8px; }
+  .bureau-tabs button { padding:13px 10px; font-size:11px; }
+  .bureau-panel { padding:19px 16px; }
+  .bureau-preferences { gap:14px; }
+  .bureau-preferences > label:first-child,.bureau-preferences select { width:100%; }
+  .bureau-preferences .button { margin:0; }
+  .bureau-welcome { display:flex; gap:10px; padding:12px; }
+  .bureau-welcome b { font-size:12px; }
+  .bureau-welcome p { display:none; }
+  .bureau-welcome .button { margin:0; width:auto; padding:10px; }
+  .bureau-offer { padding:19px; }
+  .bureau-offer dl,.bureau-offer-foot { display:block; }
+  .bureau-offer-foot .button { width:100%; margin-top:13px; }
+  .bureau-distinctions { grid-template-columns:1fr; }
+  .bureau-footer { padding:12px 16px; }
+  .bureau-footer > span { display:none; }
+  .bureau-footer .button { flex:1; padding:11px 9px; font-size:10px; }
+  .case-recap { padding:20px; }
+}

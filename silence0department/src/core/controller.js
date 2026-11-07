@@ -2,23 +2,22 @@
 import { VIEW_ORDER, DEFAULT_SETTINGS } from '../data/catalog.js';
 import { normalize, formatDuration, randomCaseCode } from '../core/utils.js';
 import detective from '../domain/engine.js';
-import { generateCase } from '../domain/generator.js';
 
 // Обрабатывает отдельный шаг этого раздела через общий контекст приложения.
 export function startNewCase(_app, seed, difficultyKey, caseKind = "auto") {
   const { dom } = _app;
-  let { caseData, state, archiveQuery, archiveFilter } = _app;
-  const { createInitialState, saveCase, setStatus, toast, closeDialog, renderCurrentView } = _app;
-  _app.caseData = caseData = generateCase(seed.toUpperCase(), difficultyKey, caseKind);
-  _app.state = state = createInitialState(caseData);
-  _app.archiveQuery = archiveQuery = "";
-  _app.archiveFilter = archiveFilter = "all";
+  const { saveCase, setStatus, toast, closeDialog, renderCurrentView } = _app;
+  if (!_app.activateInvestigation(seed, difficultyKey, caseKind)) return false;
+  const { caseData, state } = _app;
+  _app.archiveQuery = "";
+  _app.archiveFilter = "all";
   saveCase();
   closeDialog(dom.newCaseDialog);
   renderCurrentView();
   dom.workspace.scrollTop = 0;
-  toast(`Дело ${caseData.number} принято. Материалы загружены.`);
+  toast(state.outcome?.kind === 'dead' ? state.outcome.title : `Дело ${caseData.number} ${_app.lastCaseSwitchResumed ? 'возобновлено. Находки и черновики восстановлены.' : 'принято. Материалы загружены.'}`);
   setStatus(`Открыто дело ${caseData.number}`);
+  return true;
 }
 
 
@@ -28,7 +27,7 @@ export function openNewCaseDialog(_app) {
   const { showDialog } = _app;
   document.querySelector("#case-seed").value = randomCaseCode();
   _app.updateCasePreview();
-  document.querySelector("#replace-case-note").hidden = !_app.caseData;
+  document.querySelector("#replace-case-note").hidden = !_app.caseData || Boolean(_app.state?.outcome);
   showDialog(dom.newCaseDialog);
 }
 
@@ -72,7 +71,8 @@ export function handleClick(_app, event) {
   }
 
   if (target.dataset.view) navigate(target.dataset.view);
-  if (target.dataset.action === "open-new-case") openNewCaseDialog();
+  if (target.dataset.action === "open-new-case") _app.openBureau();
+  if (target.dataset.action === "open-bureau-history") _app.openBureau('history');
   if (target.dataset.action === "close-new-case") closeDialog(dom.newCaseDialog);
   if (target.dataset.action === "close-detail") {
     closeDialog(dom.detailDialog);
@@ -357,13 +357,17 @@ export function handleKeyboard(_app, event) {
   if (!typing && /^[1-9]$/.test(event.key) && caseData && !document.querySelector("dialog[open]")) {
     navigate(VIEW_ORDER[Number(event.key) - 1]);
   }
-  if (!typing && !event.ctrlKey && !event.metaKey && event.key.toLowerCase() === "n") {
+  if (!typing && !event.ctrlKey && !event.metaKey && (event.code === 'KeyN' || event.key.toLowerCase() === "n")) {
     event.preventDefault();
     _app.toggleNotebook();
   }
   if (!typing && event.key === "?") {
     event.preventDefault();
     _app.openHandbook();
+  }
+  if (!typing && !event.ctrlKey && !event.metaKey && (event.code === 'KeyB' || event.key.toLowerCase() === "b") && !document.querySelector("dialog[open]")) {
+    event.preventDefault();
+    _app.openBureau();
   }
 }
 
@@ -373,7 +377,11 @@ export function tick(_app) {
   const { dom, caseData, state } = _app;
   const { saveCase, closeDialog, updateThreatChrome, updateChrome, renderCurrentView, renderAnalysis, updateAnalysisProgress, updateCompletedTasks } = _app;
   if (!caseData || !state) return;
-  if (detective.checkThreat(caseData, state)) { saveCase(); closeDialog(dom.detailDialog); renderCurrentView(); }
+  if (detective.checkThreat(caseData, state)) {
+    saveCase();
+    document.querySelectorAll('dialog[open]').forEach(dialog => closeDialog(dialog));
+    renderCurrentView();
+  }
   updateThreatChrome();
   if (state.outcome?.kind === "dead") return;
   // Предупреждение приходит один раз при пересечении порога, а не каждую секунду.
@@ -392,7 +400,7 @@ export function tick(_app) {
       }
     }
   }
-  dom.timer.textContent = formatDuration(Date.now() - state.startedAt);
+  dom.timer.textContent = formatDuration((state.outcome?.at || Date.now()) - state.startedAt);
   const completed = updateCompletedTasks(true);
   const activeTask = Object.values(state.tasks).some((task) => task.status === "running");
   dom.taskIndicator.hidden = !activeTask;
@@ -433,7 +441,7 @@ export function init(_app) {
   document.addEventListener("change", saveInvestigationDraft);
   dom.newCaseForm.addEventListener("change", _app.updateCasePreview);
   _app.updateCasePreview();
-  document.querySelector("#new-case-button").addEventListener("click", openNewCaseDialog);
+  document.querySelector("#new-case-button").addEventListener("click", () => _app.openBureau());
   document.querySelector("#help-button").addEventListener("click", () => _app.openHandbook());
   dom.settingsButton.addEventListener("click", () => showDialog(dom.settingsDialog));
   document.querySelector("#random-seed").addEventListener("click", () => {
@@ -464,8 +472,7 @@ export function init(_app) {
     renderCurrentView();
     setStatus(`Восстановлено дело ${_app.caseData.number}`);
   } else {
-    document.querySelector("#case-seed").value = randomCaseCode();
-    showDialog(dom.newCaseDialog);
+    _app.openBureau();
   }
   _app.ticker = ticker = window.setInterval(tick, 1000);
   tick();

@@ -27,6 +27,8 @@ export function nextStep(data, state) {
     return { view: step?.view || 'archive', title: 'Освойтесь в первом деле', text: 'Пошаговые подсказки познакомят с материалами, беседами и проверкой улик. Обучение можно свернуть в любой момент.', action: 'Продолжить знакомство' };
   }
   const found = state.field.found;
+  // Архивный маршрут тоже даёт направление: игрока не отправляют начинать заново в поле.
+  if (!found.length && state.solvedPuzzles.length >= 2) return { view: 'board', title: 'Сопоставьте результаты проверок', text: 'У вас уже есть аналитические заключения. Разложите их на доске, отметьте пробелы и проверьте версии по независимым источникам.', action: 'К доске связей' };
   if (!found.includes('field-trace')) return { view: 'field', title: 'Начните с места происшествия', text: 'Выберите точку на плане. Осмотр, снимок или образец помогут найти первый проверяемый след.', action: 'Выехать на место' };
   if (!found.includes('field-identity')) return { view: 'field', title: 'Проверьте новый адрес', text: 'Первый след открыл ещё одно место. Сопоставьте найденное с оригинальными записями.', action: 'Продолжить обследование' };
   if (Object.values(state.askedQuestions).flat().length < 3) return { view: 'interviews', title: 'Выслушайте участников', text: 'У вас уже есть материалы для беседы. Начните спокойно, затем уточните время и обстоятельства.', action: 'Начать беседу' };
@@ -43,6 +45,7 @@ export function toggleNotebook(_app) {
 
 export function initExperience(_app) {
   _app.initHandbook();
+  _app.initBureau();
   document.querySelectorAll('[data-icon]').forEach(node => { node.innerHTML = icon(node.dataset.icon); });
   const menu = document.querySelector('#mobile-menu');
   menu.innerHTML = document.querySelector('#case-nav').innerHTML.replaceAll(/ id="[^"]+"/g, '');
@@ -68,4 +71,5 @@ export function initExperience(_app) {
       document.querySelector('#archive-search')?.focus({ preventScroll: true });
     }
   });
+  _app.experienceReady = true;
 }

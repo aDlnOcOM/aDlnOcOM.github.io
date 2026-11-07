@@ -2,19 +2,20 @@
 import { FIELD_TOOLS } from '../data/catalog.js';
 import { escapeHtml } from '../core/utils.js';
 import detective from '../domain/engine.js';
+import { presentFieldScene } from '../data/field-scenes.js';
 
 // Обновляет доступные места, точки и инструменты без изменения найденных фактов.
 export function renderField(_app) {
   const { dom, caseData, state } = _app;
   const { getSuspect } = _app;
-  const scene = caseData.scenes.find((item) => item.id === state.field.sceneId) || caseData.scenes[0];
+  const scene = presentFieldScene(caseData, caseData.scenes.find((item) => item.id === state.field.sceneId) || caseData.scenes[0]);
   const spot = scene.spots.find((item) => item.id === state.field.spotId);
   const checked = spot && state.field.checked.includes(`${scene.id}:${spot.id}`);
   const closed = Boolean(state.outcome);
   const total = caseData.scenes.reduce((count, item) => count + item.spots.length, 0);
   const leadStatus = state.decisions.leads.anonymous;
   dom.workspace.innerHTML = `<div class="view field-view">
-    <header class="view-header"><div><span class="eyebrow">Частное расследование · выезд ${String(caseData.scenes.indexOf(scene) + 1).padStart(2, "0")}</span><h2>На месте</h2><p>Не всё, что выглядит уликой, ею окажется. Изучите точку и выберите способ проверки.</p></div><span class="tag">${state.field.checked.length}/${total} точек обследовано</span></header>
+    <header class="view-header"><div><span class="eyebrow">Частное расследование · выезд ${String(caseData.scenes.findIndex(item => item.id === scene.id) + 1).padStart(2, "0")}</span><h2>На месте</h2><p>Не всё, что выглядит уликой, ею окажется. Изучите точку и выберите способ проверки.</p></div><span class="tag">${state.field.checked.length}/${total} точек обследовано</span></header>
     <ol class="field-steps" aria-label="Как обследовать место"><li><b>1</b>Выберите точку</li><li><b>2</b>Подберите инструмент</li><li><b>3</b>Проверьте результат</li></ol>
     <div class="field-locations" aria-label="Места для обследования">${caseData.scenes.map((item, index) => {
       const locked = item.requires && !state.field.found.includes(item.requires);
@@ -64,6 +65,13 @@ export function handleDetectiveClick(_app, target) {
   } else if (target.dataset.fieldTool) state.field.tool = target.dataset.fieldTool;
   else if (target.dataset.action === "field-examine") {
     const result = detective.examine(caseData, state, state.field.sceneId, state.field.spotId, state.field.tool);
+    // Бытовое наблюдение следует выбранной локации; доказательная находка всегда берётся из движка.
+    if (result.ok && !result.evidenceId) {
+      const scene = caseData.scenes.find(item => item.id === state.field.sceneId);
+      const detail = presentFieldScene(caseData, scene).spots.find(item => item.id === state.field.spotId);
+      result.message = detail.finding;
+      state.field.log.at(-1).text = detail.finding;
+    }
     state.lastFieldMessage = result.message;
     if (result.ok) _app.handleTutorialEvent("field-examine");
     if (result.evidenceId) state.chat.push({ role: "assistant", text: `Приняла материал «${getEvidence(result.evidenceId).title}». ${result.message}`, at: Date.now() });
@@ -83,6 +91,8 @@ export function handleDetectiveClick(_app, target) {
   } else return false;
   saveCase();
   renderCurrentView();
+  if (target.dataset.fieldTool) document.querySelector(`[data-field-tool="${state.field.tool}"]`)?.focus({ preventScroll: true });
+  if (target.dataset.action === "field-examine") document.querySelector("#field-inspector")?.focus({ preventScroll: true });
   // На телефоне выбранная точка ведёт к инструментам, а не оставляет их ниже экрана.
   if (target.dataset.spotId && window.matchMedia("(max-width: 800px)").matches) {
     const inspector = document.querySelector("#field-inspector");

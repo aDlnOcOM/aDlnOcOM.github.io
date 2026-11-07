@@ -238,10 +238,11 @@ export function renderInterviews(_app) {
           </button>`).join("")}
         </div>
         <section class="interview-room">
-          <p class="fine-print">Типаж ${escapeHtml(active.mbti || "—")} · ${escapeHtml(active.personality)}. ${escapeHtml(active.behavior)}</p>
+          <details class="interview-profile"><summary>Наблюдения о манере общения · ${escapeHtml(active.mbti || "—")}</summary><p>${escapeHtml(active.personality)}. ${escapeHtml(active.behavior)}. Манера общения помогает выбрать тон; виновность устанавливается по источникам.</p></details>
           <div class="interview-subject"><i class="person-avatar">${initials(active.name)}</i><div><h3>${escapeHtml(active.name)}</h3><p>${escapeHtml(active.role)} · ${escapeHtml(active.employer)}</p><small>${escapeHtml(active.life.need)}</small></div></div>
           ${renderConversationControls(active)}
           <div class="transcript" id="transcript">
+            ${!transcript.length && active.openingObservation ? `<div class="dialogue-line is-observation"><p><em>${escapeHtml(active.firstName + ' ' + active.openingObservation + '.')}</em></p></div>` : ''}
             ${transcript.length ? transcript.map((line) => `<div class="dialogue-line${line.speaker === "Детектив" ? " is-detective" : ""}${line.kind === "observation" ? " is-observation" : ""}"><b>${escapeHtml(line.speaker)}</b><p>${line.kind === "observation" ? `<em>${escapeHtml(line.text)}</em>` : escapeHtml(line.text)}</p></div>`).join("") : `<div class="dialogue-line"><b>${escapeHtml(active.name)}</b><p>${escapeHtml(active.opening)}</p></div>`}
           </div>
           <div class="question-panel"><span>Выберите вопрос. Тон выше повлияет на доверие собеседника.</span><div class="question-grid">

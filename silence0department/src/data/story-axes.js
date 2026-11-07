@@ -66,7 +66,8 @@ export const MBTI_PERSONALITIES = MBTI_DEFINITIONS.map(([mbti, voiceId, tell, op
     voiceId,
     tell,
     signal: voice.signal + '; ' + tell,
-    opening: voice.opening + ' ' + openingFocus + '.',
+    opening: voice.opening,
+    openingObservation: openingFocus,
   };
 });
 

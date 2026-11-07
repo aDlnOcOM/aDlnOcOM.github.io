@@ -134,6 +134,7 @@ export function generateCase(seed, difficultyKey, caseKind = "auto") {
       cadence: personality.cadence,
       tell: personality.tell,
       opening: personality.opening,
+      openingObservation: personality.openingObservation,
       privateStake: gendered(identity, privateStakes[index % privateStakes.length].male, privateStakes[index % privateStakes.length].female),
       alibi,
       isCulprit,

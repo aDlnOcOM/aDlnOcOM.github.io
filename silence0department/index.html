@@ -15,6 +15,7 @@
     <link rel="stylesheet" href="styles/investigation.css" />
     <link rel="stylesheet" href="styles/responsive.css" />
     <link rel="stylesheet" href="styles/handbook.css" />
+    <link rel="stylesheet" href="styles/bureau.css" />
   </head>
   <body>
     <a class="skip-link" href="#workspace">Перейти к делу</a>
@@ -40,7 +41,7 @@
             <span aria-hidden="true">⚙</span><span class="button-label">Настройки</span>
           </button>
           <button class="button button-ghost" id="help-button" type="button">Справочник <kbd>?</kbd></button>
-          <button class="button button-primary" id="new-case-button" type="button">Новое дело</button>
+          <button class="button button-primary" id="new-case-button" type="button" aria-haspopup="dialog">Бюро <kbd>B</kbd></button>
         </div>
       </header>
 
@@ -100,7 +101,7 @@
       <button type="button" data-view="archive"><span data-icon="archive" aria-hidden="true"></span><span>Материалы</span></button>
       <button type="button" id="menu-button" aria-haspopup="dialog"><span data-icon="menu" aria-hidden="true"></span><span>Ещё</span></button>
     </nav>
-    <dialog class="drawer" id="menu-dialog" aria-labelledby="menu-title"><button class="modal-close" type="button" data-close-drawer="menu-dialog" aria-label="Закрыть меню">×</button><h2 id="menu-title">Рабочее место</h2><nav id="mobile-menu" aria-label="Все разделы"></nav><button class="button button-ghost" id="menu-help-button" type="button">Справочник</button></dialog>
+    <dialog class="drawer" id="menu-dialog" aria-labelledby="menu-title"><button class="modal-close" type="button" data-close-drawer="menu-dialog" aria-label="Закрыть меню">×</button><h2 id="menu-title">Рабочее место</h2><nav id="mobile-menu" aria-label="Все разделы"></nav><button class="button button-primary" id="menu-bureau-button" type="button">Бюро · дела и практика</button><button class="button button-ghost" id="menu-help-button" type="button">Справочник</button></dialog>
     <dialog class="drawer notebook-drawer" id="notebook-dialog" aria-label="Личный блокнот">
         <aside class="notebook" aria-label="Личный блокнот">
           <button class="modal-close" type="button" data-close-drawer="notebook-dialog" aria-label="Закрыть блокнот">×</button>
@@ -136,11 +137,31 @@
         </aside>
     </dialog>
 
+    <!-- Приёмная сохраняет прогресс между делами; выбор остаётся у игрока. -->
+    <dialog class="modal bureau-modal" id="bureau-dialog" aria-labelledby="bureau-title">
+      <article class="bureau-card">
+        <header class="bureau-header">
+          <button class="modal-close" type="button" data-close-bureau aria-label="Закрыть бюро">×</button>
+          <span class="modal-kicker">Тихий отдел · частная практика</span>
+          <h2 id="bureau-title" tabindex="-1" autofocus>Ваше бюро</h2>
+          <p id="bureau-subtitle"></p>
+          <div class="bureau-stats" id="bureau-stats"></div>
+        </header>
+        <div class="bureau-tabs" role="tablist" aria-label="Приёмная бюро">
+          <button id="bureau-tab-offers" type="button" role="tab" aria-selected="true" aria-controls="bureau-panel" data-bureau-tab="offers">Новые поручения</button>
+          <button id="bureau-tab-shelf" type="button" role="tab" aria-selected="false" aria-controls="bureau-panel" data-bureau-tab="shelf" tabindex="-1">На полке <span id="bureau-shelf-count">0</span></button>
+          <button id="bureau-tab-history" type="button" role="tab" aria-selected="false" aria-controls="bureau-panel" data-bureau-tab="history" tabindex="-1">История и мастерство</button>
+        </div>
+        <section class="bureau-panel" id="bureau-panel" role="tabpanel" aria-labelledby="bureau-tab-offers" tabindex="0"></section>
+        <footer class="bureau-footer"><span>Вы выбираете следующую историю</span><button class="button button-ghost" type="button" data-bureau-custom>Свои параметры и код</button><button class="button button-primary" type="button" data-close-bureau>К рабочему столу</button></footer>
+      </article>
+    </dialog>
+
     <dialog class="modal case-modal" id="new-case-dialog">
       <form method="dialog" class="modal-card" id="new-case-form">
         <div class="modal-kicker">Приёмная частного бюро</div>
         <h2>Новое расследование</h2>
-        <p id="replace-case-note" class="case-mode-note" hidden>Новое расследование заменит текущее дело и его прогресс. Личный блокнот сохранится.</p>
+        <p id="replace-case-note" class="case-mode-note" hidden>Незавершённое дело автоматически останется на полке бюро. Все находки, беседы и черновики сохранятся. В охоте наёмника отсчёт продолжится.</p>
         <p>Выберите историю и удобный темп. Люди, улики и развилки будут созданы специально для этого дела.</p>
 
         <label class="field-label" for="case-kind">Какое дело принять</label>

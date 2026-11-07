@@ -1,9 +1,11 @@
 /** Композиционный корень. Модули получают один явный контекст; глобального состояния и циклических импортов нет. */
 import { initExperience, toggleNotebook } from './ui/experience.js';
 import { initHandbook, openHandbook } from './ui/handbook.js';
+import { initBureau, openBureau, renderBureau } from './ui/bureau.js';
+import { activateInvestigation, loadBureau, recordBureauOutcome, storageFailure, writeBureau } from './core/bureau.js';
 import { bindDom } from './core/dom.js';
 import {
-  createInitialState, getEvidence, getSuspect, isEvidenceUnlocked, availableEvidence, saveCase, loadCase
+  createInitialState, getEvidence, getSuspect, isEvidenceUnlocked, availableEvidence, saveCase, loadCase, restoreCaseState
 } from './core/session.js';
 import {
   setStatus, toast, showDialog, closeDialog
@@ -59,8 +61,10 @@ export function createApplication() {
     { initExperience, toggleNotebook },
     // Справочник независим от прогресса и скрытого решения дела.
     { initHandbook, openHandbook },
+    // Практика бюро и переключение дел сохраняются отдельно от активного расследования.
+    { initBureau, openBureau, renderBureau, activateInvestigation, loadBureau, recordBureauOutcome, storageFailure, writeBureau },
     // session: явно перечисленный публичный интерфейс раздела.
-    { createInitialState, getEvidence, getSuspect, isEvidenceUnlocked, availableEvidence, saveCase, loadCase },
+    { createInitialState, getEvidence, getSuspect, isEvidenceUnlocked, availableEvidence, saveCase, loadCase, restoreCaseState },
     // feedback: явно перечисленный публичный интерфейс раздела.
     { setStatus, toast, showDialog, closeDialog },
     // field: явно перечисленный публичный интерфейс раздела.
@@ -99,5 +103,6 @@ export function createApplication() {
     }
   }
   app.appSettings = app.loadSettings();
+  app.bureau = app.loadBureau();
   return app;
 }

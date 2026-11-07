@@ -1,7 +1,8 @@
-/** Состояние и сохранение. Новый генератор хранится отдельно от старого слота v3. */
+/** Состояние активного расследования, сохранение и восстановление снимков с полки. */
 import { STORAGE, VIEW_ORDER, DIFFICULTIES } from '../data/catalog.js';
 import detective from '../domain/engine.js';
 import { generateCase } from '../domain/generator.js';
+import { investigationMilestones } from '../domain/investigation-progress.js';
 
 // Обрабатывает отдельный шаг этого раздела через общий контекст приложения.
 export function createInitialState(_app, data) {
@@ -43,6 +44,7 @@ export function createInitialState(_app, data) {
     },
     toolRuns: {},
     report: null,
+    celebratedMilestones: [],
     tutorial: data.difficultyKey === "tutorial" ? { step: 0, hidden: false, completed: false } : null,
     lastSavedAt: Date.now(),
   };
@@ -86,28 +88,52 @@ export function availableEvidence(_app) {
 export function saveCase(_app) {
   const { caseData, state } = _app;
   if (!caseData || !state) return;
+  const reached = investigationMilestones(state);
+  const unseen = reached.filter(item => !(state.celebratedMilestones || []).includes(item.id));
+  state.celebratedMilestones = reached.map(item => item.id);
   state.lastSavedAt = Date.now();
-  localStorage.setItem(
-    STORAGE.activeCase,
-    JSON.stringify({ seed: caseData.seed, difficultyKey: caseData.difficultyKey, caseKind: caseData.requestedKind, state }),
-  );
+  try {
+    localStorage.setItem(
+      STORAGE.activeCase,
+      JSON.stringify({ seed: caseData.seed, difficultyKey: caseData.difficultyKey, caseKind: caseData.requestedKind, state }),
+    );
+    if (_app.recordBureauOutcome()) _app.storageWarning = false;
+    if (unseen.length && _app.experienceReady && !state.outcome) {
+      const milestone = unseen.at(-1);
+      _app.toast(milestone.title + '. ' + milestone.text);
+    }
+    return true;
+  } catch {
+    _app.storageFailure();
+    return false;
+  }
+}
+
+// Общая гидратация для старта страницы и возврата с полки: сроки и черновики не пересоздаются.
+export function restoreCaseState(_app, data, saved) {
+  const initial = _app.createInitialState(data);
+  const restored = { ...initial, ...JSON.parse(JSON.stringify(saved)) };
+  restored.field = { ...initial.field, ...saved.field };
+  restored.computer = { ...initial.computer, ...saved.computer };
+  restored.decisions = { ...initial.decisions, ...saved.decisions, leads: { ...saved.decisions?.leads } };
+  restored.boardLinks = (restored.boardLinks || []).map(_app.boardLink).filter(link => link.from && link.to);
+  restored.boardNotes ||= [];
+  if (!VIEW_ORDER.includes(restored.view)) restored.view = 'overview';
+  if (!Array.isArray(saved.celebratedMilestones)) restored.celebratedMilestones = investigationMilestones(restored).map(item => item.id);
+  detective.checkThreat(data, restored);
+  return restored;
 }
 
 
 // Восстанавливает именно сохранённый профиль и проверяет истечение срока до первого действия.
 export function loadCase(_app) {
   let { caseData, state } = _app;
-  const { createInitialState, boardLink, updateCompletedTasks } = _app;
+  const { updateCompletedTasks } = _app;
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE.activeCase));
     if (!saved?.seed || !DIFFICULTIES[saved.difficultyKey] || !saved.state) return false;
     _app.caseData = caseData = generateCase(saved.seed, saved.difficultyKey, saved.caseKind || "auto");
-    _app.state = state = { ...createInitialState(caseData), ...saved.state };
-    state.computer = { ...createInitialState(caseData).computer, ...(saved.state.computer || {}) };
-    state.boardLinks = (state.boardLinks || []).map(boardLink).filter((link) => link.from && link.to);
-    state.boardNotes ||= [];
-    if (!VIEW_ORDER.includes(state.view)) state.view = "overview";
-    detective.checkThreat(caseData, state);
+    _app.state = state = _app.restoreCaseState(caseData, saved.state);
     if (saved.difficultyKey === "tutorial") state.tutorial ||= { step: 0, hidden: false, completed: false };
     updateCompletedTasks(false);
     return true;
