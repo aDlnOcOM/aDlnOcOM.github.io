@@ -52,6 +52,8 @@ export function handleClick(_app, event) {
   const target = event.target.closest("button, [data-evidence-id]");
   if (!target) return;
   if (handleDetectiveClick(target)) return;
+  if (target.dataset.conversationAction) { _app.conversationAction(target.dataset.conversationAction); return; }
+  if (target.dataset.hintLevel) { _app.requestGuidance(Number(target.dataset.hintLevel)); return; }
 
   if (target.dataset.action === "tutorial-continue" || target.dataset.action === "tutorial-skip") {
     advanceTutorial();
@@ -259,6 +261,12 @@ export function handleClick(_app, event) {
 export function handleSubmit(_app, event) {
   const { dom, caseData, state } = _app;
   const { availableEvidence, saveCase, toast, closeDialog, sendAssistantMessage, presentEvidence, renderOutcome, evaluateReport, renderReportResult, updateChrome, renderCurrentView, handleTutorialEvent, renderBoard, renderComputer, solvePuzzle, startNewCase } = _app;
+  if (event.target.id === 'comparison-form') {
+    event.preventDefault();
+    const form = new FormData(event.target);
+    _app.compareTestimony(String(form.get('claim') || ''), String(form.get('evidence') || ''), String(form.get('angle') || ''), String(form.get('note') || ''));
+    return;
+  }
   if (event.target.id === "assistant-form") {
     event.preventDefault();
     sendAssistantMessage(String(new FormData(event.target).get("message") || ""));

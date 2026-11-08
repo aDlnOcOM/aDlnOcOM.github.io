@@ -37,6 +37,15 @@ export function saveInvestigationDraft(_app, event) {
   const { saveCase } = _app;
   if (!state) return;
   if (event.target.id === "assistant-message") state.chatDraft = event.target.value;
+  else if (event.target.closest('#comparison-form')) {
+    const form = new FormData(event.target.closest('#comparison-form'));
+    state.comparisonDrafts ||= {};
+    state.comparisonDrafts[state.activeSuspect] = {
+      claim: String(form.get('claim') || ''), evidence: String(form.get('evidence') || ''),
+      angle: String(form.get('angle') || 'time'), note: String(form.get('note') || ''),
+      open: Boolean(document.querySelector('#comparison-panel')?.open),
+    };
+  }
   else if (event.target.closest("#report-form")) {
     const form = new FormData(document.querySelector("#report-form"));
     state.reportDraft = { suspect: form.get("suspect"), motive: form.get("motive"), method: form.get("method"), reasoning: form.get("reasoning"), evidence: form.getAll("evidence") };

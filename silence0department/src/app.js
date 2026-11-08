@@ -4,6 +4,7 @@ import { initHandbook, openHandbook } from './ui/handbook.js';
 import { initBureau, openBureau, renderBureau } from './ui/bureau.js';
 import { activateInvestigation, loadBureau, recordBureauOutcome, storageFailure, writeBureau } from './core/bureau.js';
 import { bindDom } from './core/dom.js';
+import { compareTestimony, conversationAction } from './ui/conversations.js';
 import {
   createInitialState, getEvidence, getSuspect, isEvidenceUnlocked, availableEvidence, saveCase, loadCase, restoreCaseState
 } from './core/session.js';
@@ -14,7 +15,7 @@ import {
   renderField, handleDetectiveClick
 } from './ui/field.js';
 import {
-  renderAssistantChat, sendAssistantMessage
+  renderAssistantChat, sendAssistantMessage, requestGuidance
 } from './ui/chat.js';
 import {
   livingQuestions, renderConversationControls, presentEvidence, styleReply, interviewObservation, interviewQuestions, renderInterviews, askQuestion
@@ -61,6 +62,8 @@ export function createApplication() {
     { initExperience, toggleNotebook },
     // Справочник независим от прогресса и скрытого решения дела.
     { initHandbook, openHandbook },
+    // Уточнения показаний сохраняют первую цитату и не подменяют доказательства отчёта.
+    { compareTestimony, conversationAction },
     // Практика бюро и переключение дел сохраняются отдельно от активного расследования.
     { initBureau, openBureau, renderBureau, activateInvestigation, loadBureau, recordBureauOutcome, storageFailure, writeBureau },
     // session: явно перечисленный публичный интерфейс раздела.
@@ -70,7 +73,7 @@ export function createApplication() {
     // field: явно перечисленный публичный интерфейс раздела.
     { renderField, handleDetectiveClick },
     // chat: явно перечисленный публичный интерфейс раздела.
-    { renderAssistantChat, sendAssistantMessage },
+    { renderAssistantChat, sendAssistantMessage, requestGuidance },
     // interviews: явно перечисленный публичный интерфейс раздела.
     { livingQuestions, renderConversationControls, presentEvidence, styleReply, interviewObservation, interviewQuestions, renderInterviews, askQuestion },
     // report: явно перечисленный публичный интерфейс раздела.

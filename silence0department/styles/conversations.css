@@ -1,0 +1,55 @@
+/* Тон и дополнительные приёмы доступны отдельно от списка вопросов. */
+.conversation-tones { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px; }
+.conversation-tones .button { padding:10px 7px; font-size:11px; overflow-wrap:anywhere; }
+.conversation-tones small { display:block; margin-top:5px; font-size:9px; }
+.conversation-methods { margin-top:4px; }
+.conversation-methods summary,.guidance-picker summary { cursor:pointer; font-size:12px; color:var(--brass-light); }
+.conversation-methods .view-actions { margin-top:12px; }
+.conversation-methods p { margin:10px 0 0; font-size:11px; color:var(--muted); line-height:1.7; }
+
+/* Оригинальная цитата всегда остаётся рядом с выбранным источником и новым уточнением. */
+.testimony-panel { padding:18px 26px; border-top:1px solid var(--line); background:var(--panel); }
+#comparison-panel > summary { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; min-height:32px; cursor:pointer; list-style:none; font-size:14px; color:var(--brass-light); }
+#comparison-panel > summary::-webkit-details-marker { display:none; }
+#comparison-panel > summary::after { content:'+'; font-size:19px; }
+#comparison-panel[open] > summary::after { content:'−'; }
+#comparison-panel > summary small { font-size:10px; font-weight:400; color:var(--muted); margin-left:auto; }
+#comparison-form { margin-top:16px; }
+#comparison-form fieldset { display:grid; gap:9px; border:0; padding:0; margin:0; min-width:0; }
+#comparison-form label { margin-top:6px; font-size:12px; }
+#comparison-form label span { color:var(--muted); margin-left:6px; font-size:10px; }
+#comparison-form select { font-size:12px; width:100%; min-width:0; }
+#comparison-form blockquote,.comparison-record blockquote { margin:5px 0 10px; padding:12px 15px; border-left:2px solid var(--brass); background:var(--accent-soft); color:var(--cream); font-size:12px; line-height:1.8; overflow-wrap:anywhere; }
+.comparison-source-row { display:flex; gap:8px; align-items:center; min-width:0; }
+.comparison-source-row select { flex:1; }
+.comparison-source-row button { flex:none; }
+#comparison-form textarea { min-height:78px; font-size:13px; resize:vertical; }
+#comparison-form .fine-print { margin:0; }
+#comparison-submit { margin-top:7px; }
+.comparison-journal { margin-top:18px; border-top:1px solid var(--line); padding-top:16px; }
+.comparison-journal h4 { font-size:12px; font-weight:600; margin:0 0 12px; }
+#comparison-feedback:focus { outline:none; }
+.comparison-record { margin-top:10px; border:1px solid var(--line); border-radius:7px; padding:12px 14px; }
+.comparison-record summary { color:var(--cream); font-size:12px; cursor:pointer; }
+.comparison-record p { color:var(--muted); font-size:12px; line-height:1.7; margin:10px 0 0; }
+.comparison-caption { display:block; margin-top:14px; color:var(--muted); font-size:10px; }
+.comparison-reply { margin-top:14px; padding:13px 15px; border-radius:7px; background:var(--ink-soft); }
+.comparison-reply small { color:var(--brass-light); font-size:10px; }
+.comparison-reply p { color:var(--cream); margin-top:6px; }
+.comparison-source-link { background:none; border:0; color:var(--brass-light); padding:0; text-align:left; text-decoration:underline; text-underline-offset:3px; font:11px/1.6 var(--sans); cursor:pointer; }
+.guidance-picker { padding:17px 20px; border-top:1px solid var(--line); background:var(--panel); }
+.guidance-picker p { font-size:11px; color:var(--muted); margin:12px 0; line-height:1.6; }
+.guidance-picker .view-actions { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
+.guidance-picker .button { padding:10px 6px; font-size:10px; }
+.chat-bubble > .button { font-size:10px; margin-top:7px; }
+@media (min-width:901px) {
+  .interview-layout .suspect-list { position:sticky; top:20px; }
+}
+
+/* На телефоне длинная цитата не сужает поля и не создаёт горизонтальную прокрутку. */
+@media (max-width:700px) {
+  .conversation-tones { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .testimony-panel { padding:18px; }
+  #comparison-panel > summary small { flex-basis:100%; order:3; margin-left:0; }
+  .conversation-methods .view-actions { display:grid; grid-template-columns:1fr; }
+}

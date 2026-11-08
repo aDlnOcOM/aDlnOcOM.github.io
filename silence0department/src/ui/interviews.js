@@ -1,6 +1,8 @@
 /** Личные истории, тон беседы, предъявление источников и неизменяемый протокол ответов. */
 import { pastTense, escapeHtml, sentenceStart, initials, formatClock } from '../core/utils.js';
 import detective from '../domain/engine.js';
+import { toneReaction } from '../domain/conversations.js';
+import { conversationControlsMarkup, renderComparisonPanel, setupComparisonPanel } from './conversations.js';
 
 // Обрабатывает отдельный шаг этого раздела через общий контекст приложения.
 export function livingQuestions(_app, person) {
@@ -15,7 +17,7 @@ export function livingQuestions(_app, person) {
       const contact = getSuspect(edge.people.find((id) => id !== person.id));
       return { id: `contact-${contact.id}`, question: `В списке контактов есть ${contact.name}. Что вас связывает?`, answer: `У нас ${edge.reason}. Это не тайна, но я не хочу, чтобы обычный контакт превратили в обвинение. Уточните у второй стороны.` };
     }),
-    { id: "private", question: "Можно говорить без клиента. Что осталось за пределами первого ответа?", locked: trust < 2, lockReason: "нужно больше доверия", answer: person.isCulprit ? "Я не всё объясняю о личном интересе. В приложении к договору он сформулирован точнее. Но наличие интереса ещё не делает вашу версию доказанной." : `Я ${person.privateStake}. Мне стыдно за это, и я не хочу потерять всё из-за чужого прочтения. Проверьте время отдельно от моего конфликта.` },
+    { id: "private", question: "Можно говорить без клиента. Что осталось за пределами первого ответа?", locked: trust < 0 || (trust < 2 && !state.conversationMemory?.[person.id]?.repaired), lockReason: "нужно доверие или восстановление контакта", answer: person.isCulprit ? "Я не всё объясняю о личном интересе. В приложении к договору он сформулирован точнее. Но наличие интереса ещё не делает вашу версию доказанной." : `Я ${person.privateStake}. Мне стыдно за это, и я не хочу потерять всё из-за чужого прочтения. Проверьте время отдельно от моего конфликта.` },
     { id: "field-account", question: "У нас есть оригинал выдачи. Объясните путь предмета.", locked: !found.includes("field-identity"), lockReason: "нужен оригинал выдачи из поля", answer: person.isCulprit ? `Да, упаковку ${caseData.story.token} я получал${person.gender === "female" ? "а" : ""}. Но после выдачи она лежала в общей зоне. Вы видели запись того, что происходило потом?` : `В книге выдачи у этой позиции другой получатель. Я не могу подтвердить, что он делал с предметом после этого. Нужен непрерывный источник.` },
     { id: "independent", question: "Сопоставим ваш рассказ с записью соседнего помещения.", locked: !found.includes("field-corroboration") || !(state.askedQuestions[person.id] || []).includes("where"), lockReason: "нужны независимая запись и первый рассказ", answer: person.isCulprit ? "В первом ответе речь шла о телефоне, а вы спрашивали обо мне. Это было намеренно. Присутствие на записи отрицать не стану. Причину и сам механизм всё равно придётся доказать отдельно." : "Сверьте запись целиком, включая начало и конец. Если мой первый ответ неточен, сохраните обе версии: я не хочу, чтобы старые слова исчезли из протокола." },
   ];
@@ -24,10 +26,7 @@ export function livingQuestions(_app, person) {
 
 // Формирует представление из актуального состояния; данные пользователя экранируются.
 export function renderConversationControls(_app, person) {
-  const { caseData, state } = _app;
-  const { availableEvidence } = _app;
-  const trust = state.rapport[person.id] || 0;
-  return `<div class="conversation-controls"><span>Контакт: <b>${trust >= 2 ? "готов говорить о личном" : trust < 0 ? "защищается" : "осторожный"}</b></span><div class="view-actions" role="group" aria-label="Тон беседы">${[["calm", "Спокойно"], ["precise", "По существу"], ["pressure", "Настойчиво"]].map(([key, label]) => `<button class="button button-ghost button-small ${state.approach === key ? "is-active" : ""}" data-approach="${key}" aria-pressed="${state.approach === key}">${label}</button>`).join("")}</div><small>Спокойный тон открывает личные темы. Давление снижает доверие${caseData.profile.timed ? " и увеличивает заметность на 3" : ""}.</small><details><summary>Обсудить материал из дела</summary><form id="present-evidence-form" class="present-evidence"><label for="present-evidence">Предъявить материал</label><select id="present-evidence" name="evidence" required><option value="">Выберите найденный источник…</option>${availableEvidence().map((item) => `<option value="${item.id}">${escapeHtml(item.title)}</option>`).join("")}</select><button type="submit" class="button button-ghost button-small" ${state.outcome ? "disabled" : ""}>Обсудить</button></form></details></div>`;
+  return conversationControlsMarkup(_app, person);
 }
 
 
@@ -41,6 +40,8 @@ export function presentEvidence(_app, id) {
   if (!item || !isEvidenceUnlocked(item) || !person) return;
   state.presented[person.id] ||= [];
   if (state.presented[person.id].includes(id)) { toast("Ответ по этому материалу уже записан."); return; }
+  detective.spend(caseData, state, 10);
+  if (state.outcome) { saveCase(); renderCurrentView(); return; }
   state.presented[person.id].push(id);
   let answer = `Я вижу документ «${item.title}». ${item.content.includes(person.name) ? "Моё имя здесь есть. Это не означает, что верна любая трактовка документа." : "Здесь нет прямой привязки ко мне. Что именно вы хотите проверить?"}`;
   if (id === "field-exclusion" && person.id === caseData.story.decoyId) answer = "Вот именно. Я скрываю личный конфликт, но в тот час меня не было на месте события. Сохраните оригинал, пожалуйста: одной моей просьбе вы бы не поверили.";
@@ -49,7 +50,6 @@ export function presentEvidence(_app, id) {
   if (id === "field-motive" && person.isCulprit) answer = "Переписка подлинная. Да, такой интерес у меня был. Думать о том, что вы получите вторую копию, было страшно.";
   state.transcripts[person.id] ||= [];
   state.transcripts[person.id].push({ speaker: "Детектив", text: `Предъявлен материал: ${item.code} · ${item.title}. Что вы можете объяснить?` }, { speaker: person.name, text: answer });
-  detective.spend(caseData, state, 10);
   saveCase();
   renderCurrentView();
 }
@@ -245,8 +245,9 @@ export function renderInterviews(_app) {
             ${!transcript.length && active.openingObservation ? `<div class="dialogue-line is-observation"><p><em>${escapeHtml(active.firstName + ' ' + active.openingObservation + '.')}</em></p></div>` : ''}
             ${transcript.length ? transcript.map((line) => `<div class="dialogue-line${line.speaker === "Детектив" ? " is-detective" : ""}${line.kind === "observation" ? " is-observation" : ""}"><b>${escapeHtml(line.speaker)}</b><p>${line.kind === "observation" ? `<em>${escapeHtml(line.text)}</em>` : escapeHtml(line.text)}</p></div>`).join("") : `<div class="dialogue-line"><b>${escapeHtml(active.name)}</b><p>${escapeHtml(active.opening)}</p></div>`}
           </div>
+          ${renderComparisonPanel(_app, active, questions)}
           <div class="question-panel"><span>Выберите вопрос. Тон выше повлияет на доверие собеседника.</span><div class="question-grid">
-            ${questions.filter(item => !item.locked && !asked.includes(item.id)).map(item => `<button type="button" class="question-button" data-question-id="${item.id}">${escapeHtml(item.question)}</button>`).join("") || '<p class="fine-print">Доступные темы обсуждены. Новые материалы откроют дополнительные вопросы.</p>'}
+            ${questions.filter(item => !item.locked && !asked.includes(item.id)).map(item => `<button type="button" class="question-button" data-question-id="${item.id}" ${state.outcome ? 'disabled' : ''}>${escapeHtml(item.question)}</button>`).join("") || '<p class="fine-print">Доступные темы обсуждены. Новые материалы откроют дополнительные вопросы.</p>'}
           </div><details class="locked-questions"><summary>Другие темы · ${questions.filter(item => item.locked || asked.includes(item.id)).length}</summary><div class="question-grid">
             ${questions.filter(item => item.locked || asked.includes(item.id)).map(item => `<button type="button" class="question-button ${asked.includes(item.id) ? "is-asked" : "is-locked"}" data-question-id="${item.id}" disabled>${escapeHtml(item.question)}<small class="question-lock">${asked.includes(item.id) ? "Обсудили · ответ сохранён в разговоре" : escapeHtml(item.lockReason || "Сначала проверьте источник")}</small></button>`).join("")}
           </div></details></div>
@@ -256,6 +257,7 @@ export function renderInterviews(_app) {
   `;
   const transcriptElement = document.querySelector("#transcript");
   if (transcriptElement) transcriptElement.scrollTop = transcriptElement.scrollHeight;
+  setupComparisonPanel(_app, active, questions);
 }
 
 
@@ -272,13 +274,15 @@ export function askQuestion(_app, questionId) {
   state.transcripts[person.id] ||= [];
   if (state.askedQuestions[person.id].includes(questionId)) return;
   const approach = state.approach;
-  state.rapport[person.id] = Math.max(-3, Math.min(3, (state.rapport[person.id] || 0) + (approach === "calm" ? 1 : approach === "pressure" ? -1 : 0)));
-  detective.spend(caseData, state, approach === "pressure" ? 15 : 5, approach === "pressure" ? 3 : 0);
-  if (state.outcome) { renderCurrentView(); return; }
+  const reaction = toneReaction(person, approach);
+  detective.spend(caseData, state, reaction.seconds, reaction.noise);
+  if (state.outcome) { saveCase(); renderCurrentView(); return; }
+  state.rapport[person.id] = Math.max(-3, Math.min(3, (state.rapport[person.id] || 0) + reaction.delta));
   state.askedQuestions[person.id].push(questionId);
   state.transcripts[person.id].push({ speaker: "Детектив", text: question.question });
-  if (question.observation) state.transcripts[person.id].push({ speaker: "Наблюдение", text: `Вы замечаете, как ${question.observation}`, kind: "observation" });
-  state.transcripts[person.id].push({ speaker: person.name, text: `${approach === "pressure" ? `${person.life.boundary} ` : ""}${question.answer}` });
+  state.transcripts[person.id].push({ speaker: "Наблюдение", text: reaction.observation + (question.observation ? ' ' + question.observation : ''), kind: "observation" });
+  state.transcripts[person.id].push({ speaker: person.name, text: reaction.preface + question.answer, kind: 'answer', topic: question.id, approach, at: Date.now() });
   saveCase();
   renderInterviews();
+  _app.updateChrome();
 }

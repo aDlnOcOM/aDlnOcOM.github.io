@@ -32,8 +32,8 @@ export function parseBureau(raw) {
     return {
       ...emptyBureau(),
       history: Array.isArray(value.history) ? value.history.filter(item => valid(item) && ['solved', 'dead'].includes(item.outcome)).map(item => ({
-        ...clean(item), at: number(item.at), findings: number(item.findings), analysis: number(item.analysis), people: number(item.people),
-        distinctions: Array.isArray(item.distinctions) ? item.distinctions.filter(id => ['fairness', 'guardian', 'discretion', 'analyst'].includes(id)) : [],
+        ...clean(item), at: number(item.at), findings: number(item.findings), analysis: number(item.analysis), people: number(item.people), comparisons: number(item.comparisons),
+        distinctions: Array.isArray(item.distinctions) ? item.distinctions.filter(id => ['fairness', 'guardian', 'discretion', 'analyst', 'interviewer'].includes(id)) : [],
         reflection: text(item.reflection, 'Материалы расследования сохранены в практике бюро.'),
       })) : [],
       suspended: Array.isArray(value.suspended) ? value.suspended.filter(item => valid(item) && item.state && !item.state.outcome &&
@@ -69,11 +69,13 @@ export function outcomeRecord(data, state, now = Date.now()) {
     outcome: solved ? 'solved' : 'dead', at: state.outcome.at || now,
     findings: state.field.found.length, analysis: state.solvedPuzzles.length,
     people: Object.values(state.askedQuestions).filter(questions => questions.length).length,
+    comparisons: (state.comparisons || []).filter(item => item.status === 'clarified').length,
     distinctions: solved ? [
       ...(state.decisions.leads.anonymous === 'excluded' ? ['fairness'] : []),
       ...(state.decisions.witness === 'protected' ? ['guardian'] : []),
       ...(state.decisions.client !== 'disclosed' ? ['discretion'] : []),
       ...(state.solvedPuzzles.length >= 3 ? ['analyst'] : []),
+      ...((state.comparisons || []).some(item => item.status === 'clarified') ? ['interviewer'] : []),
     ] : [],
     reflection: solved
       ? 'Независимые источники связали исполнителя, механизм и время. ' + (state.decisions.leads.anonymous === 'excluded' ? 'Анонимное обвинение проверено и снято.' : 'У анонимной линии осталось отдельное объяснение.')
@@ -92,6 +94,7 @@ export function rememberOutcome(bureau, record) {
     findings: Math.max(previous.findings, record.findings),
     analysis: Math.max(previous.analysis, record.analysis),
     people: Math.max(previous.people, record.people),
+    comparisons: Math.max(previous.comparisons || 0, record.comparisons),
   } : record;
   if (previous && JSON.stringify(previous) === JSON.stringify(next)) return bureau;
   return { ...bureau, history: [next, ...bureau.history.filter(item => item.key !== record.key)].sort((a, b) => b.at - a.at) };
@@ -114,6 +117,7 @@ export const DISTINCTIONS = [
   { id: 'guardian', title: 'Источник в безопасности', description: 'Сохраните свидетеля и докажите основной эпизод.' },
   { id: 'discretion', title: 'Доверие бюро', description: 'Завершите дело, сохранив имена источников от заказчика.' },
   { id: 'analyst', title: 'Ручная проверка', description: 'Решите минимум три аналитические задачи в доказанном деле.' },
+  { id: 'interviewer', title: 'Первая версия и уточнение', description: 'Сопоставьте реплику с подходящим источником и докажите дело.' },
   { id: 'range', title: 'Разные стороны города', description: 'Докажите дела трёх разных категорий.' },
 ];
 

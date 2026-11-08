@@ -3,6 +3,7 @@ import { VIEW_ORDER } from '../data/catalog.js';
 import { escapeHtml, formatClock, formatDuration } from '../core/utils.js';
 import { nextStep, icon } from './experience.js';
 import detective from '../domain/engine.js';
+import { renderRecap } from './recap.js';
 
 // Синхронизирует связанный блок интерфейса с сохранённым прогрессом.
 export function updateThreatChrome(_app) {
@@ -118,4 +119,3 @@ export function renderOverview(_app) {
     <p class="overview-foot">${data.profile.timed ? 'Встречная охота активна. Время идёт даже после закрытия страницы.' : 'В своём темпе. В этом деле нет ограничения по времени.'} Прогресс сохраняется автоматически. <span>Код дела: ${escapeHtml(data.seed)}</span></p>
   </div>`;
 }
-import { renderRecap } from './recap.js';
