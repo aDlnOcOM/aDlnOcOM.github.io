@@ -2,6 +2,7 @@
 import { escapeHtml, initials } from '../core/utils.js';
 import detective from '../domain/engine.js';
 import { toneReaction } from '../domain/conversations.js';
+import { conversationAffect } from '../domain/character.js';
 import { acknowledgedSources, buildInterviewQuestions, conversationOpening, documentSpeech, ensureConversationStarted, rememberAcknowledgements } from '../domain/dialogue.js';
 import { conversationControlsMarkup, renderComparisonPanel, setupComparisonPanel } from './conversations.js';
 
@@ -33,7 +34,7 @@ export function presentEvidence(_app, id) {
   }
   detective.spend(caseData, state, 10);
   if (state.outcome) { saveCase(); renderCurrentView(); return; }
-  const reply = documentSpeech(person, item, { known, hadAlibi: (state.askedQuestions[person.id] || []).includes('where') });
+  const reply = documentSpeech(person, item, { known, affect: conversationAffect(person, state), hadAlibi: (state.askedQuestions[person.id] || []).includes('where') });
   if (!state.presented[person.id].includes(id)) state.presented[person.id].push(id);
   rememberAcknowledgements(state, person.id, reply.acknowledges);
   ensureConversationStarted(state, person).push(
@@ -71,7 +72,7 @@ export function renderInterviews(_app) {
             ${transcript.length ? transcript.map((line) => `<div class="dialogue-line${line.speaker === "Детектив" ? " is-detective" : ""}${line.kind === "observation" ? " is-observation" : ""}"><b>${escapeHtml(line.speaker)}</b><p>${line.kind === "observation" ? `<em>${escapeHtml(line.text)}</em>` : escapeHtml(line.text)}</p></div>`).join("") : `<div class="dialogue-line"><b>${escapeHtml(active.name)}</b><p>${escapeHtml(conversationOpening(active))}</p></div>`}
           </div>
           ${renderComparisonPanel(_app, active, questions)}
-          <div class="question-panel">${transcript.at(-1)?.kind === 'deferred' ? '<p class="fine-print" role="status">К этой теме можно вернуться. Смените тон или восстановите контакт.</p>' : ''}<span>Выберите вопрос. Тон выше повлияет на доверие собеседника.</span><div class="question-grid">
+          <div class="question-panel">${transcript.at(-1)?.kind === 'deferred' ? '<p class="fine-print" role="status">К этой теме можно вернуться. Обсудите другой вопрос, учтите просьбу собеседника или восстановите контакт.</p>' : ''}<span>Выберите реплику. Тон влияет на ход разговора.</span><div class="question-grid">
             ${questions.filter(item => !item.locked && !asked.includes(item.id)).map(item => `<button type="button" class="question-button" data-question-id="${item.id}" ${state.outcome ? 'disabled' : ''}>${escapeHtml(item.utterance)}</button>`).join("") || '<p class="fine-print">Доступные темы обсуждены. Новые материалы откроют дополнительные вопросы.</p>'}
           </div><details class="locked-questions"><summary>Другие темы · ${questions.filter(item => item.locked || asked.includes(item.id)).length}</summary><div class="question-grid">
             ${questions.filter(item => item.locked || asked.includes(item.id)).map(item => `<button type="button" class="question-button ${asked.includes(item.id) ? "is-asked" : "is-locked"}" data-question-id="${item.id}" disabled>${escapeHtml(item.utterance)}<small class="question-lock">${asked.includes(item.id) ? "Обсудили · ответ сохранён в разговоре" : escapeHtml(item.lockReason || "Сначала проверьте источник")}</small></button>`).join("")}
@@ -97,10 +98,11 @@ export function askQuestion(_app, questionId) {
   if (!question || question.locked || (state.askedQuestions[person.id] || []).includes(questionId)) return;
   const approach = state.approach;
   const reaction = toneReaction(person, approach);
+  const rapportDelta = question.rapportDelta ?? reaction.delta;
   detective.spend(caseData, state, reaction.seconds, reaction.noise);
   if (state.outcome) { saveCase(); renderCurrentView(); return; }
   const previousTrust = state.rapport[person.id] || 0;
-  state.rapport[person.id] = Math.max(-3, Math.min(3, previousTrust + reaction.delta));
+  state.rapport[person.id] = Math.max(-3, Math.min(3, previousTrust + rapportDelta));
   state.askedQuestions[person.id] ||= [];
   if (!question.deferred) state.askedQuestions[person.id].push(questionId);
   if (question.sourceId) {
@@ -110,10 +112,11 @@ export function askQuestion(_app, questionId) {
   rememberAcknowledgements(state, person.id, question.acknowledges);
   const transcript = ensureConversationStarted(state, person);
   transcript.push({ speaker: 'Детектив', text: question.utterance, topic: question.id });
-  if (question.deferred || (reaction.delta > 0 && previousTrust <= 0) || (reaction.delta < 0 && previousTrust >= 0)) {
+  if (question.deferred || (rapportDelta > 0 && previousTrust <= 0) || (rapportDelta < 0 && previousTrust >= 0)) {
     transcript.push({ speaker: 'Наблюдение', text: reaction.observation, kind: 'observation' });
   }
-  transcript.push({ speaker: person.name, text: question.answer, kind: question.deferred ? 'deferred' : 'answer', topic: question.id, approach, at: Date.now() });
+  transcript.push({ speaker: person.name, text: question.answer, kind: question.deferred ? 'deferred' : question.kind || 'answer',
+    topic: question.id, emotion: question.emotion, approach, at: Date.now() });
   saveCase();
   renderInterviews();
   _app.updateChrome();

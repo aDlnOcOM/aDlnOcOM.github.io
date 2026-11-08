@@ -3,6 +3,7 @@ import { escapeHtml } from '../core/utils.js';
 import detective from '../domain/engine.js';
 import { COMPARISON_ANGLES, CONVERSATION_TONES, bluffReply, collectTestimony, comparisonKey, conversationMemory, evaluateComparison, toneReaction } from '../domain/conversations.js';
 import { acknowledgedSources, ensureConversationStarted, rememberAcknowledgements } from '../domain/dialogue.js';
+import { conversationAffect, repairSpeech } from '../domain/character.js';
 
 // Недавно открытые документы удобнее выбирать; порядок не зависит от их истинности или relevant.
 function recentSources(_app) {
@@ -14,12 +15,13 @@ function recentSources(_app) {
 export function conversationControlsMarkup(_app, person) {
   const { state, caseData } = _app;
   const trust = state.rapport[person.id] || 0;
+  const strained = conversationAffect(person, state).guarded;
   const memory = state.conversationMemory?.[person.id] || {};
   const closed = Boolean(state.outcome);
   const factual = ['analytic', 'controller', 'reserved'].includes(person.voiceId || person.personalityId);
-  return `<div class="conversation-controls"><span>Контакт: <b>${trust >= 2 ? 'готов обсуждать личное' : trust < 0 ? 'защищается' : 'осторожный'}</b></span>
+  return `<div class="conversation-controls"><span>Контакт: <b>${strained ? 'напряжённый' : trust >= 2 ? 'готов обсуждать личное' : trust < 0 ? 'защищается' : 'осторожный'}</b></span>
     <div class="conversation-tones" role="group" aria-label="Тон беседы">${CONVERSATION_TONES.map(tone => `<button class="button button-ghost button-small ${state.approach === tone.id ? 'is-active' : ''}" type="button" data-approach="${tone.id}" aria-pressed="${state.approach === tone.id}" ${closed ? 'disabled' : ''}>${tone.label}${caseData.profile.timed ? `<small>${tone.seconds} с${tone.noise ? ' · +' + tone.noise + ' заметность' : ''}</small>` : ''}</button>`).join('')}</div>
-    <small>${factual ? 'Этот собеседник лучше реагирует на точный вопрос и границы источника.' : 'Этот собеседник легче раскрывается, когда его не торопят и дают закончить мысль.'} Нажим может закрыть личные темы.</small>
+    <small>${strained ? 'После нажима человеку нужно время. Обсудите другую тему, ответьте на его просьбу или восстановите контакт.' : factual ? 'Задавайте по одному точному вопросу и дайте человеку закончить ответ.' : 'Не торопите собеседника и дайте закончить мысль.'} Нажим может закрыть личные темы.</small>
     ${closed ? '<p class="fine-print">Дело завершено. Разговор и все уточнения доступны для чтения.</p>' : `<details class="conversation-methods"><summary>Другие приёмы разговора</summary><div class="view-actions"><button class="button button-ghost button-small" type="button" data-conversation-action="bluff" ${memory.bluffed ? 'disabled' : ''}>Блеф: заявить о свидетеле</button><button class="button button-ghost button-small" type="button" data-conversation-action="repair" ${memory.repaired || trust >= 0 ? 'disabled' : ''}>Восстановить контакт</button></div><p>Блеф — утверждение без предъявленного источника. Реакция человека сама по себе ничего не доказывает. Восстановить контакт после нажима можно один раз.${caseData.profile.timed ? ' Блеф: 15 с и +4 заметность. Восстановление: 10 с.' : ''}</p></details>`}
     <details><summary>Обсудить материал без сопоставления</summary><form id="present-evidence-form" class="present-evidence"><label for="present-evidence">Предъявить материал</label><select id="present-evidence" name="evidence" required ${closed ? 'disabled' : ''}><option value="">Выберите найденный источник…</option>${recentSources(_app).map(item => `<option value="${item.id}">${escapeHtml(item.code + ' · ' + item.title)}</option>`).join('')}</select><button type="submit" class="button button-ghost button-small" ${closed ? 'disabled' : ''}>Обсудить</button></form></details></div>`;
 }
@@ -85,7 +87,7 @@ export function compareTestimony(_app, claimId, evidenceId, angle, note = '') {
   detective.spend(caseData, state, 10, reaction.noise);
   if (state.outcome) { _app.saveCase(); _app.renderCurrentView(); return; }
   const result = evaluateComparison(person, claim, evidence, angle, {
-    known: acknowledgedSources(state, person.id), hadAlibi: (state.askedQuestions[person.id] || []).includes('where'),
+    known: acknowledgedSources(state, person.id), affect: conversationAffect(person, state), hadAlibi: (state.askedQuestions[person.id] || []).includes('where'),
   });
   const memory = conversationMemory(state, person.id);
   const credit = result.status === 'clarified' && !memory.creditedSources.includes(evidence.id) ? 1 : 0;
@@ -100,7 +102,7 @@ export function compareTestimony(_app, claimId, evidenceId, angle, note = '') {
   ensureConversationStarted(state, person).push(
     { speaker: 'Детектив', text: 'Сопоставим ваш ответ с материалом «' + evidence.title + '». ' + (note || 'Объясните, что эта запись меняет в вашем рассказе.') },
     { speaker: 'Наблюдение', kind: 'observation', text: person.firstName + ' перечитывает документ. Ответ звучит после паузы.' },
-    { speaker: person.name, kind: 'clarification', text: result.reply, evidenceId: evidence.id },
+    { speaker: person.name, kind: 'clarification', text: result.reply, evidenceId: evidence.id, approach: state.approach },
   );
   state.comparisonDrafts ||= {};
   state.comparisonDrafts[person.id] = { claim: claim.id, evidence: evidence.id, angle, note: result.status === 'clarified' ? '' : note, open: result.status !== 'clarified' };
@@ -127,14 +129,14 @@ export function conversationAction(_app, action) {
     state.rapport[person.id] = Math.max(-3, (state.rapport[person.id] || 0) - 1);
     state.transcripts[person.id].push(
       { speaker: 'Детектив', kind: 'bluff', text: 'Блеф · утверждение без предъявленного источника: «У меня есть свидетель вашего визита. Что вы скажете?»' },
-      { speaker: person.name, kind: 'clarification', text: bluffReply(person) },
+      { speaker: person.name, kind: 'clarification', action: 'bluff', text: bluffReply(person, state) },
     );
   } else {
     memory.repaired = true;
     state.rapport[person.id] = 1;
     state.transcripts[person.id].push(
       { speaker: 'Детектив', text: 'Я слишком на вас давлю. Давайте начнём спокойнее. Что вам нужно, чтобы продолжить?' },
-      { speaker: person.name, kind: 'clarification', text: person.life.boundary + ' Тогда продолжим.' },
+      { speaker: person.name, kind: 'clarification', action: 'repair', text: repairSpeech(person, state) },
     );
   }
   _app.saveCase();

@@ -1,5 +1,6 @@
 /** Реплики из личного опыта: известные факты, границы откровенности и память признаний. */
 import { formatClock, pastTense } from '../core/utils.js';
+import { characterVoice, conversationAffect, personalRefusal } from './character.js';
 
 const voiceOf = person => person.voiceId || person.personalityId;
 const said = (person, variants) => variants[voiceOf(person)] || variants.reserved;
@@ -22,14 +23,7 @@ export function rememberAcknowledgements(state, personId, ids = []) {
 
 // Приветствие видно до первого вопроса и остаётся в протоколе после любого первого действия.
 export function conversationOpening(person) {
-  return said(person, {
-    controller: 'Давайте покороче. Я слушаю.',
-    performer: 'Даже не знаю, с чего начать. Вы спрашивайте.',
-    anxious: 'Я постараюсь вспомнить. Только дайте минуту.',
-    analytic: 'Хорошо. Что вы хотите узнать?',
-    adaptive: 'Я постараюсь помочь. С чего начнём?',
-    reserved: 'Да, слушаю.',
-  });
+  return characterVoice(person).opening;
 }
 
 export function ensureConversationStarted(state, person) {
@@ -41,20 +35,17 @@ export function ensureConversationStarted(state, person) {
 }
 
 // Слова о времени строятся из тех же данных, что и досье; генерация новых фактов здесь запрещена.
-function alibiSpeech(person) {
+function alibiSpeech(person, affect) {
   const claim = person.alibiClaim;
   if (!claim) return 'Я ' + person.alibi.replace(/;.*$/, '.').replace(/^(Находился|Находилась|Был|Была)/, word => word.toLowerCase());
   const was = pastTense(person, 'был', 'была');
   const interval = claim.from === null ? '' : ` С ${formatClock(claim.from)} до ${formatClock(claim.until)}.`;
   const fact = `Я ${was} ${claim.place}.`;
-  return said(person, {
-    controller: fact + interval + ' Что ещё по этому поводу?',
-    performer: fact + ' Весь вечер теперь прокручиваю в голове.' + interval,
-    anxious: fact + interval + ' Только я не всё по минутам помню.',
-    analytic: fact + interval,
-    adaptive: fact + interval + ' Если нужно, расскажу подробнее.',
-    reserved: fact + interval,
-  });
+  if (affect.guarded) return fact + interval;
+  const focus = characterVoice(person).focus;
+  if (focus === 'associative') return `Вспоминаю тот вечер — я ${was} ${claim.place}.${interval} Остальное пока не очень складывается.`;
+  if (focus === 'relational') return fact + interval + ' Только я не за каждой минутой следил' + (person.gender === 'female' ? 'а' : '') + '.';
+  return fact + interval;
 }
 
 const RELATIONSHIPS = {
@@ -66,45 +57,60 @@ const RELATIONSHIPS = {
   'контакт через посредника': 'Мы почти не общались напрямую. Обычно через другого человека.',
 };
 
+// Развёрнутый и сдержанный рассказ содержат одно наблюдение, а не разные подсказки к виновности.
 const DETAILS = {
-  'запах мокрой шерсти в коридоре': 'В коридоре пахло мокрой шерстью. Ещё подумалось: кто здесь так промок?',
-  'дважды погасший индикатор камеры': 'Лампочка на камере два раза погасла. Я на неё смотрю обычно, когда прохожу.',
-  'несовпадение цвета папки и точно названного номера кабинета': 'Папку помню. Цвет не тот, хотя номер кабинета на ней был правильный.',
-  'песня, которой не было в программе вечера': 'Заиграла песня, которой в программе не было. Вот она почему-то запомнилась.',
-  'короткий металлический удар за служебной стеной': 'За служебной стеной что-то коротко звякнуло. Один раз. Больше не слышно было.',
+  'запах мокрой шерсти в коридоре': {
+    plain: 'В коридоре пахло мокрой шерстью. Ещё подумалось: кто здесь так промок?',
+    tight: 'Запах мокрой шерсти в коридоре. Больше про это не знаю.',
+    wandering: 'Запах почему-то запомнился. Мокрая шерсть, как от пальто после дождя. Это в коридоре было.',
+  },
+  'дважды погасший индикатор камеры': {
+    plain: 'Лампочка на камере два раза погасла. Я на неё смотрю обычно, когда прохожу.',
+    tight: 'На камере дважды погасла лампочка.',
+    wandering: 'Я всё смотрю на эту лампочку на камере. Светится, гаснет. В тот вечер два раза погасла.',
+  },
+  'несовпадение цвета папки и точно названного номера кабинета': {
+    plain: 'Папку помню. Цвет не тот, хотя номер кабинета на ней был правильный.',
+    tight: 'На папке правильный номер кабинета. А цвет другой.',
+    wandering: 'Папка всё перед глазами. Вроде бы не та — цвет другой. Но номер кабинета на ней был правильный.',
+  },
+  'песня, которой не было в программе вечера': {
+    plain: 'Заиграла песня, которой в программе не было. Вот она почему-то запомнилась.',
+    tight: 'Песня играла не по программе.',
+    wandering: 'Песня всё потом в голове крутилась. Её ведь в программе не было, а она почему-то заиграла.',
+  },
+  'короткий металлический удар за служебной стеной': {
+    plain: 'За служебной стеной что-то коротко звякнуло. Один раз. Больше не слышно было.',
+    tight: 'За служебной стеной был короткий металлический удар. Один.',
+    wandering: 'Звякнуло за служебной стеной. Такой металлический звук, короткий. Я всё его вспоминаю. Но был он только раз.',
+  },
+  'фигура без верхней одежды у служебного входа': {
+    plain: 'У служебного входа кто-то стоял без верхней одежды. Лица не было видно.',
+    tight: 'Кто-то без верхней одежды у служебного входа. Лица не видно.',
+    wandering: 'У входа стоял человек без верхней одежды. У служебного. Я всё пытаюсь вспомнить лицо, но не получается.',
+  },
 };
 
+function detailSpeech(person, affect) {
+  const variants = DETAILS[person.detail];
+  if (affect.guarded) return variants.tight;
+  return characterVoice(person).focus === 'associative' ? variants.wandering : variants.plain;
+}
+
 // Разные манеры меняют длину и фокус ответа, а не добавляют ко всем фразам один префикс.
-function ordinaryAnswers(state, person) {
+function ordinaryAnswers(state, person, affect) {
   const known = acknowledgedSources(state, person.id);
   const relation = RELATIONSHIPS[person.relationship];
-  const detail = person.detail === 'фигура без верхней одежды у служебного входа'
-    ? `У служебного входа кто-то стоял без верхней одежды. Лица я не разглядел${person.gender === 'female' ? 'а' : ''}.`
-    : DETAILS[person.detail];
   const admittedVisit = known.has('field-corroboration');
   const admittedItem = known.has('field-identity');
   return {
     where: admittedVisit
       ? `Я ${pastTense(person, 'был', 'была')} у служебной двери. Вы видели запись, там я.`
-      : alibiSpeech(person),
+      : alibiSpeech(person, affect),
     relation: known.has('field-motive')
       ? 'Вы читали переписку. Мне стыдно за то, что я там пишу. Но отношения были сложнее, чем одно письмо.'
-      : said(person, {
-        controller: relation + ' Но я не собираюсь обсуждать каждую нашу ссору.',
-        performer: relation + ' Так сразу и не объяснишь.',
-        anxious: relation + ' Вы только не говорите, что это я так про нас…',
-        analytic: relation,
-        adaptive: relation + ' Не знаю, что вам уже рассказали.',
-        reserved: relation,
-      }),
-    detail: said(person, {
-      controller: detail + ' Не знаю, пригодится ли вам это.',
-      performer: detail + ' Остальное как-то смазалось.',
-      anxious: detail + ' Это важно? Мне стоило сразу об этом сказать?',
-      analytic: detail,
-      adaptive: detail + ' Можем ещё раз вернуться к этому, если нужно.',
-      reserved: detail,
-    }),
+      : affect.guarded ? relation + ' Остальное не сейчас.' : relation,
+    detail: detailSpeech(person, affect),
     method: admittedItem
       ? `Я ${pastTense(person, 'получал', 'получала')} эту упаковку. Подпись моя, я её ${pastTense(person, 'признал', 'признала')}.`
       : !person.serviceAccess ? said(person, {
@@ -189,13 +195,18 @@ export function buildInterviewQuestions(data, state, person) {
   const asked = state.askedQuestions[person.id] || [];
   const found = state.field.found;
   const known = acknowledgedSources(state, person.id);
-  const answers = ordinaryAnswers(state, person);
+  const affect = conversationAffect(person, state);
+  const answers = ordinaryAnswers(state, person, affect);
   const harsh = ['pressure', 'provocative'].includes(state.approach);
-  const refused = topic => harsh && !known.has('field-motive') && ['memory', 'private'].includes(topic);
-  const privateReply = (asked.includes('relation') ? `Вы спрашивали, как мы ладили. Я не всё ${pastTense(person, 'сказал', 'сказала')}. ` : '') + privateSpeech(data, person);
+  // Продолжение последней реплики предлагается первым, чтобы просьба не терялась среди новых тем.
+  const lastLine = (state.transcripts[person.id] || []).at(-1);
+  const continuation = lastLine?.kind === 'deferred' ? null
+    : { personal: 'need-response', memory: 'memory-followup', detail: 'detail-source', private: 'private-boundary' }[lastLine?.topic];
+  const refused = topic => (harsh || affect.guarded) && !(topic === 'private' && known.has('field-motive'));
+  const privateReply = (affect.dismissed ? person.life.privateCaution : characterVoice(person).disclosure) + ' ' + privateSpeech(data, person);
   const sourceQuestion = (id, sourceId, question, locked, lockReason, legacyQuestions) => {
     const source = data.evidence.find(item => item.id === sourceId);
-    const reply = documentSpeech(person, source, { known, hadAlibi: asked.includes('where') });
+    const reply = documentSpeech(person, source, { known, affect, hadAlibi: asked.includes('where') });
     return { id, question, locked, lockReason, legacyQuestions, sourceId, answer: reply.text, acknowledges: reply.acknowledges };
   };
   return [
@@ -207,8 +218,15 @@ export function buildInterviewQuestions(data, state, person) {
   ].map(question => ({ ...question, answer: answers[question.id] })).concat([
     { id: 'detail-source', question: 'Вы сами это заметили или узнали от кого-то?', locked: !asked.includes('detail'), lockReason: 'после рассказа о детали', answer: detailSource(person) },
     { id: 'personal', question: 'Что вас сейчас беспокоит?', legacyQuestions: ['Перед тем как продолжим: что вас сейчас тревожит?'], answer: person.life.need },
+    { id: 'need-response', question: 'Ответить на просьбу собеседника', kind: 'exchange', locked: !asked.includes('personal'), lockReason: 'сначала спросите, что беспокоит человека',
+      utterance: harsh ? state.approach === 'pressure' ? 'Это подождёт. Сейчас отвечайте на вопросы.' : 'Это повод прервать разговор? Давайте всё-таки по делу.'
+        : person.life.response[state.approach === 'precise' ? 1 : 0],
+      answer: harsh ? person.life.dismissed : person.life.heard, rapportDelta: harsh ? -1 : 1, emotion: harsh ? 'dismissed' : 'heard' },
     { id: 'memory', question: 'Какой обычный момент вспоминается?', legacyQuestions: ['Какой обычный момент с этим человеком вы вспоминаете?'], locked: trust < 1, lockReason: 'сначала установите контакт',
-      deferred: refused('memory'), answer: refused('memory') ? 'Нет. В таком тоне я о личном говорить не хочу.' : person.life.memory },
+      deferred: refused('memory'), answer: refused('memory') ? personalRefusal(person, affect, 'memory', harsh) : person.life.memory },
+    { id: 'memory-followup', question: 'Можете продолжить. Я слушаю.', kind: 'exchange', locked: !asked.includes('memory'), lockReason: 'после личного воспоминания',
+      deferred: refused('memory-followup'), answer: refused('memory-followup') ? personalRefusal(person, affect, 'memory-followup', harsh) : person.life.memoryFollowup,
+      emotion: refused('memory-followup') ? undefined : 'heard' },
     ...data.relationships.filter(edge => edge.people.includes(person.id)).map(edge => {
       const contact = data.suspects.find(item => item.id === edge.people.find(id => id !== person.id));
       return { id: `contact-${contact.id}`, question: `Откуда вы знаете: ${contact.name}?`,
@@ -216,16 +234,17 @@ export function buildInterviewQuestions(data, state, person) {
     }),
     { id: 'private', question: 'Вы о чём-то умалчиваете. Чего вы боитесь?', legacyQuestions: ['Можно говорить без клиента. Что осталось за пределами первого ответа?'],
       locked: trust < 0 || (trust < 2 && !memory.repaired && !known.has('field-motive')), lockReason: 'нужен контакт, восстановление разговора или признанный документ',
-      deferred: refused('private'), answer: refused('private') ? 'Нет. Сначала вы на меня давите, а теперь хотите, чтобы я всё выложил' + (person.gender === 'female' ? 'а' : '') + '? Не сейчас.'
+      deferred: refused('private'), answer: refused('private') ? personalRefusal(person, affect, 'private', harsh)
         : known.has('field-motive') ? 'Вы читали переписку. Я не могу взять эти слова обратно. Но про остальных пока говорить не буду.' : privateReply },
     { id: 'private-boundary', question: 'Как мне обойтись с этой информацией, чтобы вам не навредить?', locked: !asked.includes('private'), lockReason: 'после разговора о личном', answer: person.life.boundary },
     sourceQuestion('field-account', 'field-identity', 'Посмотрите на книгу выдачи. Это ваша подпись?', !found.includes('field-identity'), 'нужен оригинал книги выдачи', ['У нас есть оригинал выдачи. Объясните путь предмета.']),
     sourceQuestion('independent', 'field-corroboration', 'На записи у входа — вы?', !found.includes('field-corroboration') || !asked.includes('where'), 'нужны запись у входа и первый рассказ', ['Сопоставим ваш рассказ с записью соседнего помещения.']),
-  ]).map(question => ({ ...question, utterance: TONE_QUESTIONS[question.id]?.[Math.max(0, TONE_ORDER.indexOf(state.approach))] || question.question }));
+  ]).map(question => ({ ...question, utterance: question.utterance || TONE_QUESTIONS[question.id]?.[Math.max(0, TONE_ORDER.indexOf(state.approach))] || question.question }))
+    .sort((a, b) => Number(b.id === continuation) - Number(a.id === continuation));
 }
 
 // Только открытый текст документа и прежние слова: темперамент и испуг не превращаются в доказательство.
-export function documentSpeech(person, evidence, { status, known = new Set(), hadAlibi = false, topic } = {}) {
+export function documentSpeech(person, evidence, { status, known = new Set(), hadAlibi = false, topic, affect } = {}) {
   const named = evidence.content.toLocaleLowerCase('ru').includes(person.name.toLocaleLowerCase('ru'));
   const result = text => ({ text, acknowledges: [] });
   if (evidence.id === 'field-decoy') return result('Откуда у вас это? Дайте прочитать целиком. Тут всё выглядит совсем не так, как было.');
@@ -233,12 +252,13 @@ export function documentSpeech(person, evidence, { status, known = new Set(), ha
   if (!named || status === 'unlinked') return result('Я не вижу здесь своего имени. Скажите, почему вы показываете это мне?');
   if (status === 'context') return result('Да, тут моё имя. А о чём именно вы хотите спросить?');
   const before = known.has(evidence.id);
+  const guarded = affect && affect.strain >= characterVoice(person).guardAt;
   const texts = {
     'field-identity': before ? `Подпись моя. Я уже ${pastTense(person, 'сказал', 'сказала')}, что ${pastTense(person, 'получал', 'получала')} упаковку.`
       : said(person, {
         controller: 'Да, моя подпись. Получение я отрицать не собираюсь.',
         performer: `Да, это я ${pastTense(person, 'забирал', 'забирала')}. Не думал${person.gender === 'female' ? 'а' : ''}, что вы найдёте эту книгу.`,
-        anxious: 'Да. Подпись моя. Можно воды?',
+        anxious: `Да. Подпись моя… Эту упаковку я ${pastTense(person, 'получал', 'получала')}. Дайте мне собраться с мыслями.`,
         analytic: `Подпись моя. Эту упаковку я ${pastTense(person, 'получал', 'получала')}.`,
         adaptive: `Ладно. Это я ${pastTense(person, 'забирал', 'забирала')} упаковку. Не стоило вокруг этого ходить.`,
         reserved: `Моя. Я ${pastTense(person, 'получал', 'получала')} упаковку.`,
@@ -259,6 +279,9 @@ export function documentSpeech(person, evidence, { status, known = new Set(), ha
     'field-motive': before ? 'Я уже признал' + (person.gender === 'female' ? 'а' : '') + ', что это моя переписка. Повторять её вслух я не хочу.'
       : `Да, я это ${pastTense(person, 'писал', 'писала')}. ${motiveSpeech(person, evidence.content)}`,
   };
+  // Под нажимом человек подтверждает предъявленный факт, но перестаёт добровольно объяснять личное.
+  if (guarded && evidence.id === 'field-identity') return { text: `Моя подпись. Я ${pastTense(person, 'получал', 'получала')} упаковку. Больше пока не скажу.`, acknowledges: [evidence.id] };
+  if (guarded && evidence.id === 'field-motive') return { text: `Да, я это ${pastTense(person, 'писал', 'писала')}. Сейчас я не готов${person.gender === 'female' ? 'а' : ''} объяснять это вслух.`, acknowledges: [evidence.id] };
   return texts[evidence.id] ? { text: texts[evidence.id], acknowledges: [evidence.id] }
     : result('Дайте дочитать. Я помню не всё из этого. Какой момент вас интересует?');
 }

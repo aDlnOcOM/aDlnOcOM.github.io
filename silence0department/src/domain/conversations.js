@@ -1,5 +1,6 @@
 /** Память беседы, реакции на тон и проверка связи источника с конкретным ответом. */
 import { documentSpeech } from './dialogue.js';
+import { characterVoice, conversationAffect } from './character.js';
 export const CONVERSATION_TONES = [
   { id: 'calm', label: 'Мягко', seconds: 5, noise: 0 },
   { id: 'precise', label: 'Профессионально', seconds: 5, noise: 0 },
@@ -44,7 +45,7 @@ export function collectTestimony(person, state, questions) {
   let pending = null;
   for (const line of lines) {
     if (line.speaker === 'Детектив') pending = questions.find(question => question.id === line.topic || question.question === line.text || question.legacyQuestions?.includes(line.text)) || null;
-    else if (line.speaker === person.name && !['clarification', 'opening', 'deferred'].includes(line.kind)) {
+    else if (line.speaker === person.name && !['clarification', 'opening', 'deferred', 'exchange'].includes(line.kind)) {
       const topic = line.topic || pending?.id;
       if (topic && !result.has(topic)) result.set(topic, {
         id: topic, topic, quote: line.text, question: questions.find(question => question.id === topic)?.question || 'Ранее данный ответ',
@@ -102,12 +103,13 @@ export function evaluateComparison(person, claim, evidence, angle, context = {})
 }
 
 // Блеф отмечен как заявление игрока; реакция не зависит от виновности и не раскрывает скрытых фактов.
-export function bluffReply(person) {
-  const voice = person.voiceId || person.personalityId;
-  if (voice === 'anxious') return 'Кто? Кто это сказал? Я теперь вообще не понимаю, что вам говорить…';
-  if (voice === 'performer') return 'И вы специально приберегли это до середины разговора? Что он видел-то?';
-  if (voice === 'controller') return 'Тогда зовите его. Будем говорить втроём.';
-  if (voice === 'analytic') return 'Где он стоял? В какое время? Я хочу понять, о чём речь.';
-  if (voice === 'adaptive') return 'Вы мне хотя бы скажите, что именно он рассказал. А то я сижу и гадаю.';
-  return 'Что за свидетель? Я его знаю?';
+export function bluffReply(person, state = { transcripts: {} }) {
+  if (conversationAffect(person, state).strain >= 3) return 'Теперь ещё и свидетель. Я уже не понимаю, вы хотите меня выслушать или только напугать.';
+  const focus = characterVoice(person).focus;
+  if (focus === 'ordered') return 'Где он стоял? В какое время? Я хочу понять, о чём речь.';
+  if (focus === 'relational') return 'Кто вам это рассказал? Этот человек знает, что вы сейчас со мной говорите?';
+  if (focus === 'associative') return (state.transcripts[person.id] || []).some(line => line.topic)
+    ? 'И вы только теперь об этом говорите? Что он видел-то?'
+    : 'Вы ещё меня ни о чём не спросили, а уже свидетель. Что он видел?';
+  return 'Что именно он видел? Говорите прямо.';
 }

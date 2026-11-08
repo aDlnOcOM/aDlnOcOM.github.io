@@ -1,5 +1,6 @@
 /** Совместимые сюжетные оси, расширяющие базовые сценарии без ослабления логики дела. */
 import { CASE_ARCHETYPES, PERSONALITIES, SCENARIOS } from './catalog.js';
+import { CHARACTER_VOICES } from './character-voices.js';
 
 // Десять мотивов сопоставлены с уже поддерживаемыми генератором причинами и уликами.
 export const MOTIVE_ARCHETYPES = [
@@ -36,7 +37,7 @@ export const SCENE_LOCATIONS = [
   { id: 'public-space', name: 'общественная галерея на площади между городским парком и вокзалом', district: 'административный центр', settings: ['technology', 'business', 'personal', 'creative', 'science'] },
 ];
 
-// Шестнадцать игровых темпераментов сохраняют шесть проверенных голосов реплик.
+// Шестнадцать темпераментов имеют собственную речь; шесть базовых манер задают предпочтительный тон.
 const MBTI_DEFINITIONS = [
   ['ISTJ', 'analytic', 'проверяет порядок действий и держится процедуры', 'увереннее описывает расписание, чем чужие намерения'],
   ['ISFJ', 'reserved', 'бережно говорит о людях и опасается несправедливого вывода', 'вспоминает небольшие жесты, но уклоняется от оценки мотивов'],
@@ -56,7 +57,7 @@ const MBTI_DEFINITIONS = [
   ['ENTJ', 'controller', 'старается управлять ходом разговора и задавать его рамки', 'теряет уверенность, если факты не укладываются в его план'],
 ];
 
-// Каждый тип получает собственные слова, а знакомые шаблоны задают тон ответа на допросе.
+// Досье и комната бесед используют одно авторское вступление для каждого типа.
 export const MBTI_PERSONALITIES = MBTI_DEFINITIONS.map(([mbti, voiceId, tell, openingFocus]) => {
   const voice = PERSONALITIES.find(personality => personality.id === voiceId);
   return {
@@ -66,7 +67,7 @@ export const MBTI_PERSONALITIES = MBTI_DEFINITIONS.map(([mbti, voiceId, tell, op
     voiceId,
     tell,
     signal: voice.signal + '; ' + tell,
-    opening: voice.opening,
+    opening: CHARACTER_VOICES[mbti].opening,
     openingObservation: openingFocus,
   };
 });
