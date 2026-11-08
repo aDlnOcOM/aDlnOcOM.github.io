@@ -18,7 +18,7 @@ import {
   renderAssistantChat, sendAssistantMessage, requestGuidance
 } from './ui/chat.js';
 import {
-  livingQuestions, renderConversationControls, presentEvidence, styleReply, interviewObservation, interviewQuestions, renderInterviews, askQuestion
+  livingQuestions, renderConversationControls, presentEvidence, interviewQuestions, renderInterviews, askQuestion
 } from './ui/interviews.js';
 import {
   renderOutcome, renderCaseVerdict, saveInvestigationDraft, restoreReportDraft, readinessScore, renderReport, evaluateReport, renderReportResult
@@ -75,7 +75,7 @@ export function createApplication() {
     // chat: явно перечисленный публичный интерфейс раздела.
     { renderAssistantChat, sendAssistantMessage, requestGuidance },
     // interviews: явно перечисленный публичный интерфейс раздела.
-    { livingQuestions, renderConversationControls, presentEvidence, styleReply, interviewObservation, interviewQuestions, renderInterviews, askQuestion },
+    { livingQuestions, renderConversationControls, presentEvidence, interviewQuestions, renderInterviews, askQuestion },
     // report: явно перечисленный публичный интерфейс раздела.
     { renderOutcome, renderCaseVerdict, saveInvestigationDraft, restoreReportDraft, readinessScore, renderReport, evaluateReport, renderReportResult },
     // shell: явно перечисленный публичный интерфейс раздела.

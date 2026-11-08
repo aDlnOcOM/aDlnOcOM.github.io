@@ -136,7 +136,10 @@ export function generateCase(seed, difficultyKey, caseKind = "auto") {
       opening: personality.opening,
       openingObservation: personality.openingObservation,
       privateStake: gendered(identity, privateStakes[index % privateStakes.length].male, privateStakes[index % privateStakes.length].female),
+      privateStakeId: index % privateStakes.length,
       alibi,
+      // Те же заявленные координаты для живой речи; новых случайных значений не добавляем.
+      alibiClaim: { place: claimedLocation, from: isCulprit ? incidentMinute - 55 : null, until: isCulprit ? incidentMinute + 20 : null },
       isCulprit,
       arrivalDelta,
       detail: choose(rng, [
@@ -154,6 +157,8 @@ export function generateCase(seed, difficultyKey, caseKind = "auto") {
   const culprit = suspects[culpritIndex];
   const culpritSurname = surname(culprit.name);
   const innocentSuspects = shuffled(rng, suspects.filter((person) => !person.isCulprit));
+  // Собственное право доступа известно персонажу и совпадает с группой в журнале SRV-02.
+  suspects.forEach(person => { person.serviceAccess = [culprit.id, innocentSuspects[0].id].includes(person.id); });
   const cipherDirect = ["social", "provenance"].includes(discoveryRoute.id);
   const cipherContact = cipherDirect ? culprit : innocentSuspects[0];
   const cipherSurname = surname(cipherContact.name);

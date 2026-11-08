@@ -1,4 +1,5 @@
 /** Память беседы, реакции на тон и проверка связи источника с конкретным ответом. */
+import { documentSpeech } from './dialogue.js';
 export const CONVERSATION_TONES = [
   { id: 'calm', label: 'Мягко', seconds: 5, noise: 0 },
   { id: 'precise', label: 'Профессионально', seconds: 5, noise: 0 },
@@ -17,13 +18,16 @@ export function toneReaction(person, approach) {
     : tone.id === 'calm' ? (factual ? 0 : 1)
       : tone.id === 'pressure' ? (voice === 'anxious' ? -2 : -1)
         : (voice === 'controller' || voice === 'performer' ? 0 : -1);
-  const observation = delta > 0 ? person.firstName + ' отвечает свободнее: выбранный тон помогает удержать разговор.'
-    : delta < 0 ? person.firstName + ' замыкается и тщательнее выбирает слова.'
-      : person.firstName + ' сохраняет прежнюю дистанцию.';
-  const preface = tone.id === 'pressure' ? 'Я отвечу, но не превращайте вопрос в готовое обвинение. '
-    : tone.id === 'provocative' ? 'Уточните, что именно вы утверждаете. '
-      : tone.id === 'precise' && factual ? 'Так вопрос понятнее. ' : '';
-  return { ...tone, delta, observation, preface };
+  const gestures = {
+    analytic: ['откладывает телефон экраном вниз.', 'сдвигает телефон к себе и не поднимает глаз.'],
+    controller: ['опускает скрещённые руки.', 'отодвигается от стола.'],
+    performer: ['наклоняется вперёд и отвечает тише.', 'обрывает фразу и поджимает губы.'],
+    anxious: ['разжимает пальцы.', 'теребит край рукава. Перед ответом — пауза.'],
+    adaptive: ['смотрит на вас, не отводя глаз.', 'поправляет рукав, не глядя на вас.'],
+    reserved: ['поднимает взгляд.', 'складывает руки под столом.'],
+  };
+  const observation = person.firstName + ' ' + (gestures[voice] || gestures.reserved)[delta < 0 ? 1 : 0];
+  return { ...tone, delta, observation };
 }
 
 export function conversationMemory(state, personId) {
@@ -39,14 +43,14 @@ export function collectTestimony(person, state, questions) {
   const result = new Map();
   let pending = null;
   for (const line of lines) {
-    if (line.speaker === 'Детектив') pending = questions.find(question => question.question === line.text) || null;
-    else if (line.speaker === person.name && line.kind !== 'clarification') {
+    if (line.speaker === 'Детектив') pending = questions.find(question => question.id === line.topic || question.question === line.text || question.legacyQuestions?.includes(line.text)) || null;
+    else if (line.speaker === person.name && !['clarification', 'opening', 'deferred'].includes(line.kind)) {
       const topic = line.topic || pending?.id;
       if (topic && !result.has(topic)) result.set(topic, {
         id: topic, topic, quote: line.text, question: questions.find(question => question.id === topic)?.question || 'Ранее данный ответ',
       });
       pending = null;
-    }
+    } else if (line.speaker === person.name) pending = null;
   }
   return [...result.values()];
 }
@@ -57,57 +61,53 @@ export function comparisonKey(personId, claimId, evidenceId, angle) {
 
 // Правила называют границы открытого источника. Не читают скрытую истину, relevant или ответ отчёта.
 const SOURCE_RULES = {
-  'field-corroboration': { angles: ['time', 'access'], topics: ['where', 'timeline', 'method', 'field-account', 'independent'],
-    reply: 'Это оригинал записи. Мой первый рассказ был неполным: нельзя было подменять мой маршрут маршрутом телефона. Сохраните обе формулировки. Конкретные действия в эти минуты и их причина — отдельные вопросы.' },
-  'field-identity': { angles: ['access'], topics: ['method', 'field-account'],
-    reply: 'Получение предмета подтверждаю. Раньше речь шла об общем доступе, без уточнения моего собственного получения. Но между выдачей и событием есть промежуток — проверьте, у кого предмет был тогда.' },
-  'field-motive': { angles: ['motive'], topics: ['relation', 'private'],
-    reply: 'В переписке действительно есть мой личный интерес. Первый ответ не объяснял его целиком. Сам интерес не подтверждает ни присутствие, ни способ действия; эти части нужно проверить отдельно.' },
-  'field-exclusion': { angles: ['time'], topics: ['where', 'timeline', 'independent'],
-    reply: 'Эта запись позволяет проверить мой маршрут в критическое окно. В первом ответе остался за кадром другой проступок. Не прошу принимать мой рассказ без проверки: сохраните исходную запись и уточнение вместе.' },
-  'ev-routine-gap': { angles: ['time'], topics: ['where', 'timeline'],
-    reply: 'Запись помогает уточнить маршрут. В памяти привычный распорядок смешался с этим вечером. Не заменяйте отдельную отметку непрерывным алиби: оставшийся интервал всё ещё требует проверки.' },
-  'ev-ledger-chain': { angles: ['motive', 'access'], topics: ['relation', 'private', 'method'],
-    reply: 'Эту финансовую связь стоит записать отдельно от нашего конфликта. Сумма и дата описывают операцию; цель и фактического распорядителя нужно установить по другому источнику.' },
+  'field-corroboration': { angles: ['time', 'access'], topics: ['where', 'timeline', 'method', 'field-account', 'independent'] },
+  'field-identity': { angles: ['access'], topics: ['method', 'field-account'] },
+  'field-motive': { angles: ['motive'], topics: ['relation', 'private'] },
+  'field-exclusion': { angles: ['time'], topics: ['where', 'timeline', 'independent'] },
+  'ev-routine-gap': { angles: ['time'], topics: ['where', 'timeline'] },
+  'ev-ledger-chain': { angles: ['motive', 'access'], topics: ['relation', 'private', 'method'] },
 };
 
-export function evaluateComparison(person, claim, evidence, angle) {
+function comparisonResult(person, claim, evidence, angle) {
   if (evidence.id === 'field-decoy') return {
     status: 'unverified', label: 'Обвинение требует проверки',
     explanation: 'У анонимного пакета ещё не установлены происхождение и связь даты с событием.',
-    reply: 'Сначала проверьте, кто составил этот пакет и к какому времени относится подпись. Я не могу отвечать за чужое толкование старой бумаги.',
   };
   const rule = SOURCE_RULES[evidence.id];
   const named = evidence.content.toLocaleLowerCase('ru').includes(person.name.toLocaleLowerCase('ru'));
   if (!rule || angle === 'limits') return {
     status: 'context', label: 'Границы источника обсуждены',
     explanation: 'Документ сохранён рядом с ответом. Для противоречия нужна точная связь человека, времени и утверждения.',
-    reply: named ? 'Имя в документе есть. Уточните, какой именно мой ответ он проверяет и что источник действительно устанавливает.'
-      : 'В этом источнике пока нет прямой привязки ко мне. Проверьте, относится ли он к человеку, общему устройству или другой истории.',
   };
   if (!rule.angles.includes(angle) || !rule.topics.includes(claim.topic)) return {
     status: 'different-question', label: 'Источник проверяет другой вопрос',
     explanation: 'Выбранная цитата, сторона проверки и документ относятся к разным утверждениям. ' +
       (rule.angles.includes('motive') ? 'Этот материал помогает обсуждать личный интерес или финансовую связь.' : rule.angles.includes('access') && !rule.angles.includes('time') ? 'Этот материал устанавливает получение предмета, а не непрерывный маршрут.' : 'Эта запись проверяет время и маршрут; она не устанавливает мотив.'),
-    reply: 'Вопрос был об одном, а запись касается другого. Сохраните её, но сначала отделите время, доступ и личный интерес.',
   };
   if (!named) return {
     status: 'unlinked', label: 'Не хватает личной привязки',
     explanation: 'Совпадение темы ещё не связывает этот источник с выбранным собеседником.',
-    reply: 'Сама запись может быть важна. Покажите, что связывает её именно со мной, прежде чем менять мой рассказ.',
   };
   return {
     status: 'clarified', label: 'Уточнение рассказа записано',
     explanation: 'Первый ответ, документ и новая формулировка сохранены вместе. Это уточнение показаний; механизм и мотив проверяются самостоятельно.',
-    reply: rule.reply,
   };
+}
+
+export function evaluateComparison(person, claim, evidence, angle, context = {}) {
+  const result = comparisonResult(person, claim, evidence, angle);
+  const speech = documentSpeech(person, evidence, { ...context, topic: claim.topic, status: result.status });
+  return { ...result, reply: speech.text, acknowledges: speech.acknowledges };
 }
 
 // Блеф отмечен как заявление игрока; реакция не зависит от виновности и не раскрывает скрытых фактов.
 export function bluffReply(person) {
   const voice = person.voiceId || person.personalityId;
-  if (voice === 'anxious') return 'Свидетель? Я боюсь, что вы уже всё решили. Могу повторить то, что поддаётся проверке: ' + person.routine + '. Начните с этого, а не с моей реакции.';
-  if (voice === 'performer') return 'Вы ждёте, что я вздрогну? Покажите, что человек видел лично. Описание чужого телефона или куртки — ещё не описание меня.';
-  if (voice === 'controller' || voice === 'analytic') return 'Назовите источник и время наблюдения. Пока это ваше утверждение, а не предъявленное свидетельство. Оригинал можно обсудить по пунктам.';
-  return 'Я отвечу на конкретный источник. Слова о свидетеле без его рассказа не позволяют ни подтвердить, ни опровергнуть визит.';
+  if (voice === 'anxious') return 'Кто? Кто это сказал? Я теперь вообще не понимаю, что вам говорить…';
+  if (voice === 'performer') return 'И вы специально приберегли это до середины разговора? Что он видел-то?';
+  if (voice === 'controller') return 'Тогда зовите его. Будем говорить втроём.';
+  if (voice === 'analytic') return 'Где он стоял? В какое время? Я хочу понять, о чём речь.';
+  if (voice === 'adaptive') return 'Вы мне хотя бы скажите, что именно он рассказал. А то я сижу и гадаю.';
+  return 'Что за свидетель? Я его знаю?';
 }

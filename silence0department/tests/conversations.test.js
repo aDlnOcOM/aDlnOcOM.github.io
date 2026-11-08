@@ -117,7 +117,7 @@ test('bluff is marked as an unsupported player statement and contact can be repa
   const person = app.caseData.suspects[0];
   app.state.activeSuspect = person.id;
   app.conversationAction('bluff');
-  assert.match(app.state.transcripts[person.id][0].text, /без предъявленного источника/);
+  assert.match(app.state.transcripts[person.id].find(line => line.kind === 'bluff').text, /без предъявленного источника/);
   assert.equal(app.state.rapport[person.id], -1);
   const lines = app.state.transcripts[person.id].length;
   app.conversationAction('bluff');

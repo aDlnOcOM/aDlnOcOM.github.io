@@ -2,6 +2,7 @@
 import { escapeHtml } from '../core/utils.js';
 import detective from '../domain/engine.js';
 import { COMPARISON_ANGLES, CONVERSATION_TONES, bluffReply, collectTestimony, comparisonKey, conversationMemory, evaluateComparison, toneReaction } from '../domain/conversations.js';
+import { acknowledgedSources, ensureConversationStarted, rememberAcknowledgements } from '../domain/dialogue.js';
 
 // Недавно открытые документы удобнее выбирать; порядок не зависит от их истинности или relevant.
 function recentSources(_app) {
@@ -83,20 +84,23 @@ export function compareTestimony(_app, claimId, evidenceId, angle, note = '') {
   const reaction = toneReaction(person, state.approach);
   detective.spend(caseData, state, 10, reaction.noise);
   if (state.outcome) { _app.saveCase(); _app.renderCurrentView(); return; }
-  const result = evaluateComparison(person, claim, evidence, angle);
+  const result = evaluateComparison(person, claim, evidence, angle, {
+    known: acknowledgedSources(state, person.id), hadAlibi: (state.askedQuestions[person.id] || []).includes('where'),
+  });
   const memory = conversationMemory(state, person.id);
   const credit = result.status === 'clarified' && !memory.creditedSources.includes(evidence.id) ? 1 : 0;
   if (credit) memory.creditedSources.push(evidence.id);
   state.rapport[person.id] = Math.max(-3, Math.min(3, (state.rapport[person.id] || 0) + Math.min(0, reaction.delta) + credit));
   state.presented[person.id] ||= [];
   if (!state.presented[person.id].includes(evidence.id)) state.presented[person.id].push(evidence.id);
+  rememberAcknowledgements(state, person.id, result.acknowledges);
   note = String(note).trim().slice(0, 240);
   state.comparisons.push({ ...result, key, personId: person.id, claimId: claim.id, quote: claim.quote,
     evidenceId: evidence.id, evidenceCode: evidence.code, evidenceTitle: evidence.title, angle, note, at: Date.now() });
-  state.transcripts[person.id].push(
+  ensureConversationStarted(state, person).push(
     { speaker: 'Детектив', text: 'Сопоставим ваш ответ с материалом «' + evidence.title + '». ' + (note || 'Объясните, что эта запись меняет в вашем рассказе.') },
-    { speaker: 'Наблюдение', kind: 'observation', text: reaction.observation },
-    { speaker: person.name, kind: 'clarification', text: result.reply },
+    { speaker: 'Наблюдение', kind: 'observation', text: person.firstName + ' перечитывает документ. Ответ звучит после паузы.' },
+    { speaker: person.name, kind: 'clarification', text: result.reply, evidenceId: evidence.id },
   );
   state.comparisonDrafts ||= {};
   state.comparisonDrafts[person.id] = { claim: claim.id, evidence: evidence.id, angle, note: result.status === 'clarified' ? '' : note, open: result.status !== 'clarified' };
@@ -117,7 +121,7 @@ export function conversationAction(_app, action) {
   if (used || (action === 'repair' && (state.rapport[person.id] || 0) >= 0)) { _app.toast('Этот приём сейчас не нужен или уже использован.'); return; }
   detective.spend(caseData, state, action === 'bluff' ? 15 : 10, action === 'bluff' ? 4 : 0);
   if (state.outcome) { _app.saveCase(); _app.renderCurrentView(); return; }
-  state.transcripts[person.id] ||= [];
+  ensureConversationStarted(state, person);
   if (action === 'bluff') {
     memory.bluffed = true;
     state.rapport[person.id] = Math.max(-3, (state.rapport[person.id] || 0) - 1);
@@ -129,8 +133,8 @@ export function conversationAction(_app, action) {
     memory.repaired = true;
     state.rapport[person.id] = 1;
     state.transcripts[person.id].push(
-      { speaker: 'Детектив', text: 'Разговор стал слишком жёстким. Отделим мои предположения от того, что вы действительно помните.' },
-      { speaker: person.name, kind: 'clarification', text: 'Хорошо. Я продолжу, если вы сохраните мои слова целиком и дадите уточнить неточности.' },
+      { speaker: 'Детектив', text: 'Я слишком на вас давлю. Давайте начнём спокойнее. Что вам нужно, чтобы продолжить?' },
+      { speaker: person.name, kind: 'clarification', text: person.life.boundary + ' Тогда продолжим.' },
     );
   }
   _app.saveCase();
