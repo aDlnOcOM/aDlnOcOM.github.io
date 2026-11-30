@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="320" viewBox="0 0 1440 320">
+  <rect width="1440" height="320" fill="#e7eddf"/>
+  <path d="M-60 260C250 0 400 340 700 120S1080 260 1500 40" fill="none" stroke="#b4d2d2" stroke-width="86"/>
+  <g stroke="#fff" stroke-width="14"><path d="M210 0L460 320M960 0L1160 320M0 110L1440 225"/><path d="M450 0L770 320M1140 0L1330 320" stroke-width="6"/></g>
+  <g font-family="Arial" fill="#245c42"><text x="48" y="54" font-size="20" font-weight="bold">ДУБНА</text><text x="450" y="220" font-size="17">Волга</text></g>
+</svg>

@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Портфолио Shev B V (aDlnOcOM), группа 2252. Проекты, учебная форма и лаборатория.">
+  <meta name="author" content="Shev B V">
+  <meta name="theme-color" content="#245c42">
+  <title>Shev B V — портфолио</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+  <script src="storage.js" defer></script>
+  <script src="header.js" defer></script>
+  <script src="catalog.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">К содержимому</a>
+  <header class="header container">
+    <a class="logo" href="#portfolio">aDlnOcOM</a>
+    <nav aria-label="Основная навигация">
+      <a href="#portfolio" aria-current="page">Портфолио</a>
+      <a href="#catalog">Каталог</a>
+      <a href="comments.html">Комментарии</a>
+      <a href="#exam">Запись</a>
+      <a href="#lab">Лаборатория</a>
+      <a href="#relax">Relax</a>
+    </nav>
+    <details class="profile-menu"><summary aria-label="Меню профиля"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20v-2a7.5 7.5 0 0 1 15 0v2"/></svg><span class="profile-label">Профиль</span><span aria-hidden="true">⌄</span></summary><div class="profile-dropdown"><div class="guest-links"><a href="login.html">Войти</a><a href="login.html#register">Регистрация</a></div><div class="member-links" hidden><strong class="profile-name"></strong><a href="account.html">Мой аккаунт</a><button type="button" class="logout">Выйти</button></div></div></details>
+  </header>
+  <main id="main" tabindex="-1">
+    <section id="portfolio" class="page container" aria-labelledby="portfolio-title">
+      <div class="hero">
+        <div>
+          <h1 id="portfolio-title">Shev B V<br>Разработчик</h1>
+          <p class="nickname">ALS_dev / aDlnOcOM</p>
+          <div class="actions"><a class="button" href="https://github.com/aDlnOcOM/">Проекты на GitHub ↗</a><a class="button secondary" href="#about">Обо мне ↓</a></div>
+        </div>
+        <aside class="profile-card" aria-label="О разработчике">
+          <span class="path">~/about_me</span>
+          <div class="terminal"><span>&gt; whoami</span><p>indie developer<br>self learner</p><small>Python · C++ · JavaScript</small></div>
+          <span class="path">23/7 online</span>
+        </aside>
+      </div>
+      <section id="about" class="block">
+        <h2>Обо мне</h2>
+        <div class="two-columns">
+          <article class="card"><span class="label">Студент</span><h3>Shev B V</h3><p>Группа 2252</p></article>
+          <article class="card"><span class="label">Образование</span><h3><a href="https://uni-dubna.ru/">Университет «Дубна» ↗</a></h3><a href="https://saudubna.ru/">Кафедра ИСАУ ↗</a></article>
+        </div>
+      </section>
+      <section id="catalog" class="block"><div class="section-heading"><div><span class="label">PLAY / EXPLORE</span><h2>Каталог проектов и игр</h2></div><label class="catalog-filter">Категория<select id="catalog-filter"><option value="all">Все</option><option value="game">Игры</option><option value="project">Проекты</option></select></label></div><p class="muted" id="catalog-status" role="status">Загрузка каталога…</p><div class="projects" id="catalog-list"></div></section>
+      <section class="block">
+        <h2>Репозитории</h2>
+        <div class="projects">
+          <article class="card"><h3><a href="https://github.com/aDlnOcOM/aDlnOcOM.github.io">aDlnOcOM.github.io ↗</a></h3><p>Личное пространство в интернете</p><span class="tag">JavaScript</span></article>
+          <article class="card"><h3><a href="https://github.com/aDlnOcOM/cpu-affinity-tool">cpu-affinity-tool ↗</a></h3><p>Инструмент разработчика</p><span class="tag">Python</span></article>
+          <article class="card"><h3><a href="https://github.com/aDlnOcOM/SimpleScreenShare">SimpleScreenShare ↗</a></h3><p>Демонстрация экрана</p><span class="tag">Python</span></article>
+        </div>
+      </section>
+      <section class="block" id="community"><div class="card community-banner"><div><span class="label">COMMUNITY</span><h2>Комментарии</h2><p>Обсуждайте проекты, делитесь идеями и сохраняйте интересные комментарии в своём профиле.</p></div><a class="button" href="comments.html">Открыть обсуждение →</a></div></section>
+      <section class="block">
+        <h2>Дубна</h2>
+        <div class="map">
+          <img src="assets/map.svg" width="1440" height="320" alt="Схематичная карта Дубны с Волгой и отметкой университета">
+          <a class="map-pin" href="https://uni-dubna.ru/"><strong>● Университет «Дубна»</strong><span>Открыть сайт ↗</span></a>
+        </div>
+      </section>
+    </section>
+
+    <section id="exam" class="page container" aria-labelledby="exam-title" hidden>
+      <h1 id="exam-title">Запись на зачёт / экзамен</h1>
+      <p class="intro">Выберите предмет и время. Перед подтверждением проверьте данные.</p>
+      <form id="exam-form" class="card">
+        <div class="form-columns">
+          <fieldset><legend>О студенте</legend>
+            <label>ФИО студента *<input name="student" value="Shev B V" required maxlength="100" autocomplete="name" pattern=".*\S.*"></label>
+            <label>Курс *<select name="course" required><option value="">Выберите курс</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+            <label>Факультет / институт *<select name="faculty" required><option value="">Выберите факультет</option><option>ИСАУ</option><option>Инженерно-физический институт</option><option>Факультет естественных и инженерных наук</option><option>Факультет социальных и гуманитарных наук</option></select></label>
+            <label>Номер группы *<input name="group" value="2252" required maxlength="30" pattern=".*\S.*"></label>
+          </fieldset>
+          <fieldset><legend>О сдаче</legend>
+            <label>Предмет *<select name="subject" required><option value="">Выберите предмет</option><option>Веб-технологии</option><option>Программирование</option><option>Базы данных</option><option>Математический анализ</option></select></label>
+            <label>Преподаватель *<input name="teacher" required placeholder="Введите ФИО преподавателя" maxlength="100" pattern=".*\S.*"></label>
+            <div class="date-fields">
+              <label>День *<select name="day" id="day" required><option value="">День</option></select></label>
+              <label>Месяц *<select name="month" id="month" required><option value="">Месяц</option><option value="1">Январь</option><option value="2">Февраль</option><option value="3">Март</option><option value="4">Апрель</option><option value="5">Май</option><option value="6">Июнь</option><option value="7">Июль</option><option value="8">Август</option><option value="9">Сентябрь</option><option value="10">Октябрь</option><option value="11">Ноябрь</option><option value="12">Декабрь</option></select></label>
+              <label>Время *<input name="time" type="time" required></label>
+            </div>
+            <fieldset class="mode"><legend>Форма сдачи *</legend><div class="radio-options"><label><input type="radio" name="mode" value="Очная" required checked> Очная</label><label><input type="radio" name="mode" value="Дистанционная"> Дистанционная</label></div></fieldset>
+          </fieldset>
+        </div>
+        <p class="muted">* Обязательные поля</p>
+        <p id="form-error" class="error" role="alert"></p>
+        <div class="center"><button type="submit">Записаться →</button></div>
+      </form>
+      <section id="review" class="block" aria-labelledby="review-title" hidden>
+        <h2 id="review-title" tabindex="-1">Проверьте и подтвердите запись на зачёт</h2>
+        <div class="card"><table><caption class="visually-hidden">Данные записи</caption><tbody id="review-body"></tbody></table></div>
+        <div class="actions center"><button id="edit-record" class="secondary" type="button">Изменить</button><button id="confirm-record" type="button">Подтвердить</button></div>
+      </section>
+      <p id="exam-result" class="success" role="status" hidden></p>
+      <p class="muted small">Учебная форма: данные не отправляются в университет.</p>
+    </section>
+
+    <section id="lab" class="page container" aria-labelledby="lab-title" hidden>
+      <h1 id="lab-title">Лаборатория</h1>
+      <section class="block"><h2>Записная книжка</h2>
+        <div class="card"><label>Сохранённые записи<textarea id="notes" rows="5" readonly placeholder="Пока нет записей"></textarea></label>
+          <form id="notes-form" class="note-input"><label>Новая запись<input id="new-note" type="text" required maxlength="500" placeholder="Введите текст" pattern=".*\S.*"></label><button type="submit">Сохранить</button><button id="clear-notes" class="secondary" type="button">Стереть все записи</button></form>
+          <p id="notes-status" class="muted" role="status">Записи хранятся только в этом браузере.</p>
+        </div>
+      </section>
+      <section class="block"><h2>Перетаскивание</h2><p>Перетащите карточку или нажмите «Переместить».</p>
+        <div class="two-columns bins">
+          <div class="bin" id="bin-left"><h3>Исходные объекты</h3><div class="bin-items">
+            <div id="item-1" class="drag-item" draggable="true"><span>Разведка</span><button type="button" class="move-button" aria-label="Переместить Разведка">Переместить →</button></div>
+            <div id="item-2" class="drag-item" draggable="true"><span>Анализ</span><button type="button" class="move-button" aria-label="Переместить Анализ">Переместить →</button></div>
+            <div id="item-3" class="drag-item" draggable="true"><span>Отчёт</span><button type="button" class="move-button" aria-label="Переместить Отчёт">Переместить →</button></div>
+          </div></div>
+          <div class="bin" id="bin-right"><h3>Новый контейнер</h3><div class="bin-items"></div></div>
+        </div><p id="drag-status" class="visually-hidden" role="status"></p>
+      </section>
+      <section class="block"><div class="section-heading"><h2>Canvas</h2><button id="canvas-toggle" type="button" aria-pressed="false">Запустить анимацию</button></div>
+        <div class="canvas-row"><canvas id="canvas" width="870" height="244" role="img" aria-label="Круг, треугольник и линия. При запуске круг движется слева направо.">Круг, треугольник и линия.</canvas>
+          <div class="fish-card"><img id="fish" src="assets/fish.svg" width="180" height="100" alt="Зелёная рыба"><button id="fish-toggle" class="secondary" type="button" aria-pressed="false">Вращать рыбу</button></div>
+        </div>
+      </section>
+    </section>
+
+    <section id="relax" class="page relax" aria-labelledby="relax-title" hidden>
+      <video id="nature-video" muted loop playsinline preload="none" poster="assets/landscape.svg" aria-label="Видео: цветы на ветру без звука"><source src="assets/nature.mp4" type="video/mp4"></video>
+      <div class="relax-content"><h1 id="relax-title">Relax</h1><div class="relax-bottom">
+        <div class="audio-card"><h2>Звук воды</h2><audio id="nature-audio" controls loop preload="none" aria-label="Звук воды"><source src="assets/water.wav" type="audio/wav">Ваш браузер не поддерживает аудио.</audio></div>
+        <div class="actions"><button id="video-toggle" type="button" aria-pressed="false">Включить видео</button><button id="reduce-motion" class="secondary" type="button">Остановить движение</button></div>
+        <p id="media-status" role="status"></p>
+      </div></div>
+    </section>
+  </main>
+  <footer class="footer container">aDlnOcOM © 2026</footer>
+  <noscript><p class="container">Для переключения страниц и работы форм включите JavaScript.</p></noscript>
+</body>
+</html>
