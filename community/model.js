@@ -1,9 +1,46 @@
+const validName = /^[A-Za-zА-Яа-яЁё0-9_-]{3,24}$/u;
+
 export function username(value) {
-  const name = value.trim();
-  if (!/^[A-Za-zА-Яа-яЁё0-9_-]{3,24}$/u.test(name)) {
+  const name = typeof value === 'string' ? value.trim() : '';
+  if (!validName.test(name)) {
     throw new Error('Имя должно содержать 3–24 символа: русские или латинские буквы, цифры, дефис или подчёркивание.');
   }
   return name;
+}
+
+export function authErrors(mode, values) {
+  const errors = {};
+  if (mode !== 'profile') {
+    const email = typeof values.email === 'string' ? values.email.trim() : '';
+    const emailFormat = /^[a-z\d.!#$%&'*+/=?^_\x60{|}~-]+@[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?(?:\.[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?)*$/i;
+    if (!email) errors.email = 'Введите email.';
+    else if (email.length > 254 || !emailFormat.test(email)) errors.email = 'Проверьте адрес. Пример: name@example.com.';
+  }
+  if (mode === 'register' || mode === 'profile') {
+    try { username(values.username); }
+    catch { errors.username = 'Проверьте длину имени и допустимые символы.'; }
+  }
+  if (mode === 'register' || mode === 'login') {
+    if (typeof values.password !== 'string' || !values.password) errors.password = 'Введите пароль.';
+    else if (mode === 'register' && (values.password.length < 8 || values.password.length > 128)) {
+      errors.password = 'Для регистрации нужен пароль длиной от 8 до 128 символов.';
+    }
+  }
+  if (mode === 'register') {
+    if (!values.confirm) errors.confirm = 'Повторите пароль.';
+    else if (values.confirm !== values.password) errors.confirm = 'Пароли не совпадают.';
+  }
+  return errors;
+}
+
+export function readProfile(value) {
+  if (value === null) return null;
+  if (!value || typeof value !== 'object' || Array.isArray(value)
+      || typeof value.name !== 'string' || !validName.test(value.name)
+      || !Number.isSafeInteger(value.createdAt) || value.createdAt <= 0 || Number.isNaN(new Date(value.createdAt).getTime())) {
+    throw new Error('Данные профиля в базе повреждены. Обратитесь к администратору сайта.');
+  }
+  return {name: value.name, createdAt: value.createdAt};
 }
 
 export function commentBody(value) {
@@ -37,24 +74,51 @@ export function exportRows(posts) {
   }));
 }
 
+const archiveFields = ['id', 'authorId', 'author', 'body', 'createdAt', 'updatedAt'];
+const archiveDate = /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(?:T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d))?$/i;
+
+function dateFromArchive(value) {
+  const match = typeof value === 'string' && archiveDate.exec(value);
+  if (!match) return NaN;
+  const lastDay = new Date(Date.UTC(Number(match[1]), Number(match[2]), 0)).getUTCDate();
+  return Number(match[3]) <= lastDay ? Date.parse(value) : NaN;
+}
+
+export async function readArchiveFile(file) {
+  if (file.size > 5 * 1024 * 1024) throw new Error('Максимальный размер файла — 5 МБ.');
+  const text = (await file.text()).replace(/^\uFEFF/, '');
+  if (!text.trim()) throw new Error('Файл пуст. Выберите JSON с комментариями.');
+  try { return JSON.parse(text); }
+  catch { throw new Error('Ошибка синтаксиса JSON. Проверьте кавычки, запятые и скобки.'); }
+}
+
 export function importRows(rows) {
   if (!Array.isArray(rows) || rows.length > 10000) throw new Error('Ожидается массив до 10 000 комментариев.');
-  const seen = new Set();
-  return rows.map(row => {
-    if (!row || !['id','authorId','author','body','createdAt'].every(k => typeof row[k] === 'string')
-        || !row.id || row.id.length > 128 || !row.authorId || row.authorId.length > 128
-        || !row.author.trim() || row.author.length > 100 || seen.has(row.id)) {
-      throw new Error('Проверьте поля комментариев и уникальность идентификаторов в файле.');
+  const seen = new Map();
+  const now = Date.now();
+  return rows.map((row, index) => {
+    const prefix = 'Запись ' + (index + 1);
+    if (!row || typeof row !== 'object' || Array.isArray(row)) throw new Error(prefix + ' должна быть объектом.');
+    const unexpected = Object.keys(row).find(key => !archiveFields.includes(key));
+    if (unexpected !== undefined) throw new Error(prefix + ' содержит неизвестное поле «' + unexpected.slice(0, 60) + '».');
+    for (const [key, limit] of [['id', 128], ['authorId', 128], ['author', 100], ['body', 3000]]) {
+      const value = row[key];
+      if (typeof value !== 'string' || !value.trim() || value.length > limit) {
+        throw new Error(prefix + ', поле «' + key + '» должно содержать от 1 до ' + limit + ' символов.');
+      }
     }
-    seen.add(row.id);
-    const createdAt = Date.parse(row.createdAt);
-    const updatedAt = row.updatedAt == null ? null : Date.parse(row.updatedAt);
-    if (!Number.isFinite(createdAt) || createdAt <= 0 || createdAt > Date.now()
-        || (updatedAt !== null && (!Number.isFinite(updatedAt) || updatedAt < createdAt || updatedAt > Date.now()))) {
-      throw new Error('Проверьте даты комментариев.');
+    if (seen.has(row.id)) throw new Error(prefix + ', поле «id» совпадает с записью ' + seen.get(row.id) + '.');
+    seen.set(row.id, index + 1);
+    const createdAt = dateFromArchive(row.createdAt);
+    const updatedAt = row.updatedAt == null ? null : dateFromArchive(row.updatedAt);
+    if (!Number.isFinite(createdAt) || createdAt <= 0 || createdAt > now) {
+      throw new Error(prefix + ', поле «createdAt» должно содержать прошедшую дату ISO, например 2025-01-20T14:30:00Z.');
+    }
+    if (updatedAt !== null && (!Number.isFinite(updatedAt) || updatedAt < createdAt || updatedAt > now)) {
+      throw new Error(prefix + ', поле «updatedAt» должно содержать дату ISO между созданием записи и текущим временем.');
     }
     return {sourceId: row.id, sourceAuthor: row.authorId, author: row.author.trim(),
-      body: commentBody(row.body), createdAt, ...(updatedAt === null ? {} : {updatedAt})};
+      body: row.body.trim(), createdAt, ...(updatedAt === null ? {} : {updatedAt})};
   });
 }
 

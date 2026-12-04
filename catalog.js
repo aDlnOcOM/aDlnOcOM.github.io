@@ -43,6 +43,15 @@
   };
   const validProjects = data => Array.isArray(data) ? data.filter(p => p && typeof p.title === 'string' && ['game', 'project'].includes(p.type) && safeUrl(p.url)) : [];
   let projects = [], notice = '';
+  function catalogLink(href, label, className) {
+    const link = document.createElement('a');
+    link.href = href;
+    link.textContent = label;
+    link.className = className;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    return link;
+  }
   function render() {
     list.replaceChildren();
     const selected = projects.filter(p => filter.value === 'all' || p.type === filter.value);
@@ -53,8 +62,9 @@
       const title = document.createElement('h3'); title.textContent = p.title;
       const desc = document.createElement('p'); desc.textContent = p.description || '';
       const actions = document.createElement('div'); actions.className = 'actions';
-      const link = document.createElement('a'); link.className = 'button'; link.href = safeUrl(p.url); link.textContent = p.type === 'game' ? 'Играть →' : 'Открыть →'; actions.append(link);
-      if (safeUrl(p.source)) { const source = document.createElement('a'); source.className = 'button secondary'; source.href = safeUrl(p.source); source.textContent = 'Код ↗'; actions.append(source); }
+      actions.append(catalogLink(safeUrl(p.url), p.type === 'game' ? 'Играть ↗' : 'Открыть ↗', 'button'));
+      const source = safeUrl(p.source);
+      if (source) actions.append(catalogLink(source, 'Код ↗', 'button secondary'));
       card.append(tag, title, desc, actions); list.append(card);
     }
   }

@@ -1,4 +1,4 @@
-import {exportRows, visiblePosts} from './model.js';
+import {errorMessage, exportRows, readArchiveFile, visiblePosts} from './model.js';
 
 const byId = id => document.getElementById(id);
 const date = new Intl.DateTimeFormat('ru-RU', {dateStyle: 'medium', timeStyle: 'short'});
@@ -199,12 +199,17 @@ export function startFeed(client, notice, fail) {
       const field = event.currentTarget, file = field.files[0];
       if (!file || !admin) return;
       field.disabled = true;
+      const status = byId('import-status');
+      status.classList.remove('error');
+      status.textContent = 'Проверяем и импортируем файл…';
       try {
-        if (file.size > 5 * 1024 * 1024) throw new Error('Максимальный размер файла — 5 МБ.');
-        const rows = JSON.parse(await file.text());
+        const rows = await readArchiveFile(file);
         const count = await client.importPosts(rows);
-        notice('Добавлено: ' + count + '. Пропущено: ' + (rows.length - count) + '.');
-      } catch (error) { fail(error instanceof SyntaxError ? new Error('Не удалось прочитать JSON.') : error); }
+        status.textContent = 'Добавлено: ' + count + '. Пропущено: ' + (rows.length - count) + '.';
+      } catch (error) {
+        status.classList.add('error');
+        status.textContent = errorMessage(error);
+      }
       finally { field.value = ''; field.disabled = false; }
     });
   }

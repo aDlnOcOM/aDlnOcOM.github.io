@@ -21,7 +21,7 @@
     <nav aria-label="Основная навигация">
       <a href="#portfolio" aria-current="page">Портфолио</a>
       <a href="#catalog">Каталог</a>
-      <a href="comments.html">Комментарии</a>
+      <a href="comments.html" target="_blank" rel="noopener noreferrer">Комментарии</a>
       <a href="#exam">Запись</a>
       <a href="#lab">Лаборатория</a>
       <a href="#relax">Relax</a>
@@ -41,7 +41,7 @@
         <div>
           <h1 id="portfolio-title">aDlnOcOM<br>Разработчик</h1>
           <p class="nickname">ALS_dev / aDlnOcOM</p>
-          <div class="actions"><a class="button" href="https://github.com/aDlnOcOM/">Проекты на GitHub ↗</a><a class="button secondary" href="#about">Обо мне ↓</a></div>
+          <div class="actions"><a class="button" href="https://github.com/aDlnOcOM/" target="_blank" rel="noopener noreferrer">Проекты на GitHub ↗</a><a class="button secondary" href="#about">Обо мне ↓</a></div>
         </div>
         <aside class="profile-card" aria-label="О разработчике">
           <span class="path">~/about_me</span>
@@ -53,7 +53,7 @@
         <h2>Обо мне</h2>
         <div class="two-columns">
           <article class="card"><span class="label">Студент</span><h3>aDlnOcOM</h3><p>Группа 2252</p></article>
-          <article class="card"><span class="label">Образование</span><h3><a href="https://uni-dubna.ru/">Университет «Дубна» ↗</a></h3><a href="https://saudubna.ru/">Кафедра ИСАУ ↗</a></article>
+          <article class="card"><span class="label">Образование</span><h3><a href="https://uni-dubna.ru/" target="_blank" rel="noopener noreferrer">Университет «Дубна» ↗</a></h3><a href="https://saudubna.ru/" target="_blank" rel="noopener noreferrer">Кафедра ИСАУ ↗</a></article>
         </div>
       </section>
       <section id="catalog" class="block"><div class="section-heading"><div><span class="label">PLAY / EXPLORE</span><h2>Каталог проектов и игр</h2></div><label class="catalog-filter">Категория<select id="catalog-filter"><option value="all">Все</option><option value="game">Игры</option><option value="project">Проекты</option></select></label></div><p class="muted" id="catalog-status" role="status">Загрузка каталога…</p><div class="projects" id="catalog-list"></div></section>
@@ -61,31 +61,41 @@
         <h2>Репозитории</h2>
         <div class="projects">
           <article class="card" data-repository="cpu-affinity-tool">
-            <h3><a href="https://github.com/aDlnOcOM/cpu-affinity-tool">cpu-affinity-tool ↗</a></h3>
+            <h3>cpu-affinity-tool</h3>
             <p>Инструмент разработчика</p>
             <div class="repo-languages"><span class="tag">Python</span></div>
-            <details class="repo-readme"><summary>README</summary><div class="repo-readme-body"></div></details>
+            <a class="repo-open" href="https://github.com/aDlnOcOM/cpu-affinity-tool" target="_blank" rel="noopener noreferrer">Читать README</a>
           </article>
           <article class="card" data-repository="SimpleScreenShare">
-            <h3><a href="https://github.com/aDlnOcOM/SimpleScreenShare">SimpleScreenShare ↗</a></h3>
+            <h3>SimpleScreenShare</h3>
             <p>Демонстрация экрана</p>
             <div class="repo-languages"><span class="tag">Python</span></div>
-            <details class="repo-readme"><summary>README</summary><div class="repo-readme-body"></div></details>
+            <a class="repo-open" href="https://github.com/aDlnOcOM/SimpleScreenShare" target="_blank" rel="noopener noreferrer">Читать README</a>
           </article>
           <article class="card" data-repository="FLURUX">
-            <h3><a href="https://github.com/aDlnOcOM/FLURUX">FLURUX ↗</a></h3>
+            <h3>FLURUX</h3>
             <p>Управление VPN, Tor и прокси в Windows</p>
             <div class="repo-languages"><span class="tag">Python</span></div>
-            <details class="repo-readme"><summary>README</summary><div class="repo-readme-body"></div></details>
+            <a class="repo-open" href="https://github.com/aDlnOcOM/FLURUX" target="_blank" rel="noopener noreferrer">Читать README</a>
           </article>
         </div>
+        <dialog id="repo-dialog" aria-labelledby="repo-dialog-title">
+          <header class="repo-dialog-header">
+            <h2 id="repo-dialog-title"></h2>
+            <button type="button" class="repo-close" aria-label="Закрыть README" autofocus>×</button>
+          </header>
+          <div class="repo-dialog-content" role="region" aria-label="README репозитория" tabindex="0"></div>
+          <footer class="repo-dialog-footer">
+            <a class="repo-github" target="_blank" rel="noopener noreferrer">Открыть на GitHub ↗</a>
+          </footer>
+        </dialog>
       </section>
-      <section class="block" id="community"><div class="card community-banner"><div><h2>Комментарии</h2><p>Обсуждайте проекты, делитесь идеями и сохраняйте интересные комментарии в своём профиле.</p></div><a class="button" href="comments.html">Открыть обсуждение →</a></div></section>
+      <section class="block" id="community"><div class="card community-banner"><div><h2>Комментарии</h2><p>Обсуждайте проекты, делитесь идеями и сохраняйте интересные комментарии в своём профиле.</p></div><a class="button" href="comments.html" target="_blank" rel="noopener noreferrer">Открыть обсуждение →</a></div></section>
       <section class="block">
         <h2>Дубна</h2>
         <div class="map">
           <img src="assets/map.svg" width="1440" height="320" alt="Схематичная карта Дубны с Волгой и отметкой университета">
-          <a class="map-pin" href="https://uni-dubna.ru/"><strong>● Университет «Дубна»</strong><span>Открыть сайт ↗</span></a>
+          <a class="map-pin" href="https://uni-dubna.ru/" target="_blank" rel="noopener noreferrer"><strong>● Университет «Дубна»</strong><span>Открыть сайт ↗</span></a>
         </div>
       </section>
     </section>

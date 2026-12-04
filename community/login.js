@@ -1,54 +1,117 @@
-import {username} from './model.js';
+import {authErrors, errorMessage} from './model.js';
+
+const byId = id => document.getElementById(id);
+const modes = {
+  login: {title: 'Вход', action: 'Войти', pending: 'Входим…', fields: ['email', 'password']},
+  register: {title: 'Регистрация', action: 'Создать аккаунт', pending: 'Создаём аккаунт…', fields: ['email', 'username', 'password', 'confirm']},
+  reset: {title: 'Сброс пароля', action: 'Отправить письмо', pending: 'Отправляем письмо…', fields: ['email']},
+  profile: {title: 'Выберите имя', action: 'Сохранить имя', pending: 'Сохраняем имя…', fields: ['username']},
+};
+const errorFields = {
+  'auth/email-already-in-use': 'email', 'auth/invalid-email': 'email',
+  'auth/weak-password': 'password', 'auth/password-does-not-meet-requirements': 'password',
+  'community/name-taken': 'username',
+};
 
 export function startLogin(client, notice, fail) {
-  const byId = id => document.getElementById(id);
   const form = byId('auth-form');
   const fields = form.elements;
   const params = new URLSearchParams(location.search);
   const next = params.get('next') === 'comments' ? 'comments.html' : 'account.html';
-  const mode = params.get('mode') || location.hash.slice(1);
-  const signingUp = mode === 'register';
-  const resetting = mode === 'reset';
-  let session;
+  const requested = params.get('mode') || location.hash.slice(1);
+  const page = ['register', 'reset'].includes(requested) ? requested : 'login';
+  const reveal = byId('show-password');
+  const submit = byId('auth-submit');
+  const inputs = [...form.querySelectorAll('input[name]')];
+  let session = {};
+  let mode = page;
   let busy = false;
-  byId('already').querySelector('a').href = next;
+  let signedInUid = null;
+  const continueLink = byId('already').querySelector('a');
+  continueLink.href = next;
+  if (next === 'comments.html') {
+    continueLink.target = '_blank';
+    continueLink.rel = 'noopener noreferrer';
+  }
   for (const link of document.querySelectorAll('#auth-tabs a, #reset-link a')) {
     const url = new URL(link.href);
     if (next === 'comments.html') url.searchParams.set('next', 'comments');
     link.href = url;
   }
 
-  function showField(name, visible) {
-    const input = fields.namedItem(name);
-    input.closest('label').hidden = !visible;
-    input.disabled = !visible;
-    input.required = visible;
+  function fieldError(input, message = '') {
+    byId(input.name + '-error').textContent = message;
+    if (message) input.setAttribute('aria-invalid', 'true');
+    else input.removeAttribute('aria-invalid');
+  }
+
+  function values() {
+    return Object.fromEntries(inputs.map(input => [input.name, input.value]));
   }
 
   function render() {
+    if (busy) return;
     const {ready, user, profile} = session;
-    const finishing = Boolean(user && !profile);
-    byId('auth-loading').hidden = ready;
+    if (ready && user && signedInUid === user.uid) {
+      signedInUid = null;
+      if (profile) { location.assign(next); return; }
+    }
+    const waiting = !ready || Boolean(signedInUid);
+    const previousMode = mode;
+    mode = user && !profile ? 'profile' : page;
+    const screen = modes[mode];
+    byId('auth-loading').hidden = !waiting;
     byId('already').hidden = !profile;
     byId('auth-tabs').hidden = Boolean(user);
-    form.hidden = !ready || Boolean(profile);
-    byId('reset-link').hidden = !ready || Boolean(user) || signingUp || resetting;
-    byId('auth-title').textContent = profile ? 'Вы вошли как u/' + profile.name
-      : finishing ? 'Выберите имя' : signingUp ? 'Регистрация' : resetting ? 'Сброс пароля' : 'Вход';
-    for (const [id, selected] of [['login-tab', !signingUp && !resetting], ['register-tab', signingUp]]) {
-      byId(id).classList.toggle('secondary', !selected);
-      if (selected) byId(id).setAttribute('aria-current', 'page');
-      else byId(id).removeAttribute('aria-current');
+    form.hidden = waiting || Boolean(profile);
+    byId('reset-link').hidden = form.hidden || mode !== 'login';
+    byId('auth-title').textContent = profile ? 'Вы вошли как u/' + profile.name : screen.title;
+    for (const id of ['login', 'register']) {
+      const link = byId(id + '-tab');
+      if (id === mode) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
     }
-    showField('email', !finishing);
-    showField('username', finishing || signingUp);
-    showField('password', !finishing && !resetting);
-    showField('confirm', !finishing && signingUp);
-    fields.password.minLength = signingUp ? 8 : 1;
-    fields.password.autocomplete = signingUp ? 'new-password' : 'current-password';
-    byId('auth-submit').textContent = finishing ? 'Сохранить имя' : signingUp ? 'Создать аккаунт' : resetting ? 'Отправить письмо' : 'Войти';
-    byId('auth-submit').disabled = busy;
+    for (const input of inputs) {
+      const visible = screen.fields.includes(input.name);
+      input.closest('.auth-field').hidden = !visible;
+      input.required = visible;
+      input.disabled = !visible;
+      input.readOnly = false;
+      if (!visible || previousMode !== mode) fieldError(input);
+    }
+    byId('password-hint').hidden = mode !== 'register';
+    fields.email.autocomplete = mode === 'login' ? 'username' : 'email';
+    fields.password.autocomplete = mode === 'register' ? 'new-password' : 'current-password';
+    reveal.closest('label').hidden = !screen.fields.includes('password');
+    if (mode !== previousMode) {
+      reveal.checked = false;
+      fields.password.type = fields.confirm.type = 'password';
+      if (mode === 'profile') fields.password.value = fields.confirm.value = '';
+    }
+    submit.disabled = false;
+    submit.textContent = screen.action;
+    form.removeAttribute('aria-busy');
+    if (previousMode !== mode && mode === 'profile' && !form.hidden) fields.username.focus();
   }
+
+  reveal.addEventListener('change', () => {
+    fields.password.type = fields.confirm.type = reveal.checked ? 'text' : 'password';
+  });
+  form.addEventListener('focusout', event => {
+    const input = event.target;
+    if (!busy && input.name && !input.disabled && input.value && !input.hasAttribute('aria-invalid')) {
+      fieldError(input, authErrors(mode, values())[input.name]);
+    }
+  });
+  form.addEventListener('input', event => {
+    const input = event.target;
+    if (!input.name || busy) return;
+    const errors = authErrors(mode, values());
+    if (input.hasAttribute('aria-invalid')) fieldError(input, errors[input.name]);
+    if (input === fields.password && fields.confirm.hasAttribute('aria-invalid')) fieldError(fields.confirm, errors.confirm);
+    notice('');
+  });
+
   client.observeIdentity(value => { session = value; render(); }, error => {
     byId('auth-loading').textContent = 'Не удалось загрузить профиль.';
     byId('auth-loading').hidden = false;
@@ -57,32 +120,46 @@ export function startLogin(client, notice, fail) {
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    if (busy || !session?.ready) return;
-    busy = true;
-    byId('auth-submit').disabled = true;
+    if (busy || !session.ready || form.hidden) return;
     notice('');
+    const data = values();
+    const errors = authErrors(mode, data);
+    for (const input of inputs) fieldError(input, errors[input.name]);
+    const invalid = inputs.find(input => errors[input.name]);
+    if (invalid) { invalid.focus(); return; }
+
+    busy = true;
+    form.setAttribute('aria-busy', 'true');
+    for (const input of inputs) input.readOnly = true;
+    submit.disabled = true;
+    submit.textContent = modes[mode].pending;
+    const email = data.email.trim();
+    let failure;
     try {
-      const email = fields.email.value.trim();
-      if (session.user) {
-        await client.createProfile(fields.username.value);
-      } else if (resetting) {
+      if (mode === 'reset') {
         try { await client.resetPassword(email); }
         catch (error) { if (error.code !== 'auth/user-not-found') throw error; }
         notice('Если аккаунт существует, на почту придёт письмо для сброса пароля.');
-        return;
-      } else if (signingUp) {
-        const name = username(fields.username.value);
-        if (fields.password.value !== fields.confirm.value) throw new Error('Пароли не совпадают.');
-        await client.register(email, fields.password.value);
-        fields.password.value = fields.confirm.value = '';
-        await client.createProfile(name);
-      } else {
-        await client.logIn(email, fields.password.value);
+      } else if (mode === 'login') {
+        const {user} = await client.logIn(email, data.password);
         fields.password.value = '';
-        // The account page also offers profile completion after an interrupted registration.
+        signedInUid = user.uid;
+      } else {
+        if (mode === 'register') {
+          await client.register(email, data.password);
+          fields.password.value = fields.confirm.value = '';
+        }
+        await client.createProfile(data.username);
+        location.assign(next);
       }
-      location.assign(next);
-    } catch (error) { fail(error); }
-    finally { busy = false; byId('auth-submit').disabled = false; }
+    } catch (error) { failure = error; }
+    finally { busy = false; render(); }
+    if (failure) {
+      const input = fields.namedItem(errorFields[failure.code] || '');
+      if (input && !input.disabled && !form.hidden) {
+        fieldError(input, failure.code === 'community/name-taken' ? failure.message : errorMessage(failure));
+        input.focus();
+      } else fail(failure);
+    }
   });
 }

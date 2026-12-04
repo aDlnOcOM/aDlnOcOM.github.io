@@ -38,7 +38,11 @@
         const element = document.createElement(child.tagName.toLowerCase());
         if (child.tagName === 'A') {
           const href = safeUrl(child.getAttribute('href'), fileBase);
-          if (href) element.href = href;
+          if (href) {
+            element.href = href;
+            element.target = '_blank';
+            element.rel = 'noopener noreferrer';
+          }
         }
         if (child.tagName === 'IMG') {
           const src = safeUrl(child.getAttribute('src'), imageBase);
@@ -89,6 +93,61 @@
     target.replaceChildren(pie, legend);
   }
 
+  const dialog = document.getElementById('repo-dialog');
+  const content = dialog.querySelector('.repo-dialog-content');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let opener = null;
+  let motion = null;
+
+  function animateCard(closing) {
+    if (reducedMotion.matches || !dialog.animate) return null;
+    const from = opener.closest('[data-repository]').getBoundingClientRect();
+    const to = dialog.getBoundingClientRect();
+    const dx = from.left - to.left + (from.width - to.width) / 2;
+    const dy = from.top - to.top + (from.height - to.height) / 2;
+    const small = {transform: `translate(${dx}px, ${dy}px) scale(${from.width / to.width}, ${from.height / to.height})`, opacity: 0.45};
+    const full = {transform: 'none', opacity: 1};
+    return dialog.animate(closing ? [full, small] : [small, full], {
+      duration: closing ? 140 : 180, easing: closing ? 'ease-in' : 'ease-out',
+    });
+  }
+
+  function dismiss() {
+    if (!dialog.open || dialog.classList.contains('is-closing')) return;
+    dialog.classList.add('is-closing');
+    if (motion?.playState === 'running' && !reducedMotion.matches) {
+      motion.reverse();
+    } else {
+      motion?.cancel();
+      motion = animateCard(true);
+    }
+    if (motion) motion.finished.then(() => dialog.close(), () => dialog.close());
+    else dialog.close();
+  }
+
+  dialog.querySelector('.repo-close').addEventListener('click', dismiss);
+  dialog.addEventListener('cancel', event => { event.preventDefault(); dismiss(); });
+  function onBackdrop(event) {
+    if (event.target !== dialog) return false;
+    const rect = dialog.getBoundingClientRect();
+    return event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
+  }
+  let pressedOutside = false;
+  dialog.addEventListener('pointerdown', event => { pressedOutside = onBackdrop(event); });
+  dialog.addEventListener('click', event => {
+    if (pressedOutside && onBackdrop(event)) dismiss();
+    pressedOutside = false;
+  });
+  dialog.addEventListener('close', () => {
+    if (dialog.open) return;
+    motion?.cancel();
+    motion = null;
+    dialog.classList.remove('is-closing');
+    document.documentElement.classList.remove('repo-dialog-open');
+    opener?.focus({preventScroll: true});
+    opener = null;
+  });
+
   for (const card of document.querySelectorAll('[data-repository]')) {
     const repo = encodeURIComponent(card.dataset.repository);
     const api = 'https://api.github.com/repos/' + owner + '/' + repo;
@@ -98,14 +157,35 @@
       .then(data => showLanguages(languages, data))
       .catch(() => {});
 
-    const details = card.querySelector('.repo-readme');
-    const body = card.querySelector('.repo-readme-body');
+    if (typeof dialog.showModal !== 'function') continue;
+    const link = card.querySelector('.repo-open');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = link.className;
+    button.textContent = link.textContent;
+    button.setAttribute('aria-label', 'Читать README — ' + card.dataset.repository);
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.setAttribute('aria-controls', dialog.id);
+    link.replaceWith(button);
+    const body = document.createElement('div');
+    body.className = 'repo-readme-body';
     let loaded = false;
     let loading = false;
-    details.addEventListener('toggle', async () => {
-      if (!details.open || loaded || loading) return;
+    button.addEventListener('click', async () => {
+      opener = button;
+      document.getElementById('repo-dialog-title').textContent = card.dataset.repository;
+      dialog.querySelector('.repo-github').href = link.href;
+      content.replaceChildren(body);
+      document.documentElement.classList.add('repo-dialog-open');
+      dialog.showModal();
+      content.scrollTop = 0;
+      motion = animateCard(false);
+      if (loaded || loading) return;
       loading = true;
-      body.textContent = 'Загрузка README…';
+      const status = document.createElement('p');
+      status.setAttribute('role', 'status');
+      status.textContent = 'Загрузка README…';
+      body.replaceChildren(status);
       try {
         const response = await fetch(api + '/readme', {
           headers: {Accept: 'application/vnd.github.html+json'},
@@ -115,10 +195,7 @@
         body.replaceChildren(readmeFragment(await response.text(), repo));
         loaded = true;
       } catch (error) {
-        const link = document.createElement('a');
-        link.href = 'https://github.com/' + owner + '/' + repo + '#readme';
-        link.textContent = 'Открыть на GitHub';
-        body.replaceChildren(error.message === 'В репозитории нет README.' ? error.message + ' ' : 'README временно недоступен. ', link);
+        status.textContent = error.message === 'В репозитории нет README.' ? error.message : 'README временно недоступен.';
       } finally {
         loading = false;
       }

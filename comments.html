@@ -14,7 +14,7 @@
   <a class="skip-link" href="#main">К содержимому</a>
   <header class="header container">
     <a class="logo" href="index.html">aDlnOcOM</a>
-    <nav aria-label="Основная навигация"><a href="index.html">Главная</a><a href="index.html#catalog">Каталог</a><a href="comments.html" aria-current="page">Комментарии</a></nav>
+    <nav aria-label="Основная навигация"><a href="index.html">Главная</a><a href="index.html#catalog">Каталог</a><a href="comments.html" target="_blank" rel="noopener noreferrer" aria-current="page">Комментарии</a></nav>
     <details class="profile-menu">
       <summary aria-label="Меню профиля"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20v-2a7.5 7.5 0 0 1 15 0v2"/></svg><span class="profile-label">Профиль</span><span aria-hidden="true">⌄</span></summary>
       <div class="profile-dropdown">
@@ -54,7 +54,12 @@
       <aside class="card sticky-card">
         <h2>Комментарии в JSON</h2>
         <button type="button" id="export" class="secondary" disabled>Скачать</button>
-        <label class="import-label" id="import-label" hidden>Импортировать<input id="import" type="file" accept=".json,application/json"></label>
+        <div class="import-label" id="import-label" hidden>
+          <label for="import">Импортировать комментарии</label>
+          <small id="import-hint">JSON в формате выгрузки. До 5 МБ и 10 000 записей.</small>
+          <input id="import" type="file" accept=".json,application/json" aria-describedby="import-hint import-status">
+          <p id="import-status" class="small" role="status"></p>
+        </div>
       </aside>
     </div>
     <p id="status" role="status" aria-live="polite" class="community-status" hidden></p>

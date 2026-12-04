@@ -14,7 +14,7 @@
   <a class="skip-link" href="#main">К содержимому</a>
   <header class="header container">
     <a class="logo" href="index.html">aDlnOcOM</a>
-    <nav aria-label="Основная навигация"><a href="index.html">Главная</a><a href="index.html#catalog">Каталог</a><a href="comments.html">Комментарии</a></nav>
+    <nav aria-label="Основная навигация"><a href="index.html">Главная</a><a href="index.html#catalog">Каталог</a><a href="comments.html" target="_blank" rel="noopener noreferrer">Комментарии</a></nav>
     <details class="profile-menu">
       <summary aria-label="Меню профиля"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20v-2a7.5 7.5 0 0 1 15 0v2"/></svg><span class="profile-label">Профиль</span><span aria-hidden="true">⌄</span></summary>
       <div class="profile-dropdown">
@@ -28,21 +28,40 @@
     <section class="card auth-card">
       <h1 id="auth-title">Вход</h1>
       <nav class="tab-row" aria-label="Аккаунт" id="auth-tabs">
-        <a class="button" id="login-tab" href="login.html">Войти</a>
-        <a class="button secondary" id="register-tab" href="login.html?mode=register">Регистрация</a>
+        <a id="login-tab" href="login.html">Вход</a>
+        <a id="register-tab" href="login.html?mode=register">Регистрация</a>
       </nav>
       <p id="auth-loading" role="status">Подключение…</p>
-      <form id="auth-form" hidden>
-        <label>Email<input type="email" name="email" required maxlength="254" autocomplete="username"></label>
-        <label hidden>Имя на сайте<input name="username" autocomplete="nickname" minlength="3" maxlength="24"></label>
-        <label>Пароль<input type="password" name="password" maxlength="128" autocomplete="current-password"></label>
-        <label hidden>Повторите пароль<input type="password" name="confirm" maxlength="128" autocomplete="new-password"></label>
+      <form id="auth-form" method="post" novalidate hidden>
+        <div class="auth-field">
+          <label for="auth-email">Email</label>
+          <input id="auth-email" type="email" name="email" required maxlength="254" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="email-error">
+          <small id="email-error" class="field-error"></small>
+        </div>
+        <div class="auth-field" hidden>
+          <label for="auth-name">Имя на сайте</label>
+          <input id="auth-name" name="username" autocomplete="nickname" maxlength="24" spellcheck="false" aria-describedby="name-hint username-error">
+          <small id="name-hint">3–24 символа. Русские или латинские буквы, цифры, дефис и подчёркивание.</small>
+          <small id="username-error" class="field-error"></small>
+        </div>
+        <div class="auth-field">
+          <label for="auth-password">Пароль</label>
+          <input id="auth-password" type="password" name="password" autocomplete="current-password" aria-describedby="password-hint password-error">
+          <small id="password-hint" hidden>От 8 до 128 символов.</small>
+          <small id="password-error" class="field-error"></small>
+        </div>
+        <div class="auth-field" hidden>
+          <label for="auth-confirm">Повторите пароль</label>
+          <input id="auth-confirm" type="password" name="confirm" maxlength="128" autocomplete="new-password" aria-describedby="confirm-error">
+          <small id="confirm-error" class="field-error"></small>
+        </div>
+        <label class="show-password"><input id="show-password" type="checkbox">Показать пароль</label>
         <button type="submit" id="auth-submit">Войти</button>
       </form>
       <p class="small" id="reset-link" hidden><a href="login.html?mode=reset">Забыли пароль?</a></p>
       <p id="already" hidden><a class="button" href="account.html">Продолжить</a></p>
+      <p id="status" role="status" aria-live="polite" class="auth-status" hidden></p>
     </section>
-    <p id="status" role="status" aria-live="polite" class="community-status" hidden></p>
   </main>
   <footer class="footer container">aDlnOcOM © 2026</footer>
   <noscript><p class="container">Для работы сообщества включите JavaScript.</p></noscript>

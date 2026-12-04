@@ -201,22 +201,71 @@ body.relax-active .footer { display: none; }
 .comment-edit { margin-top: 12px; }
 .comment-edit summary { color: var(--green); cursor: pointer; font-size: 14px; }
 .comment-edit form { margin-top: 8px; }
+.auth-field { display: grid; gap: 5px; margin-bottom: 16px; }
+.auth-card { padding: clamp(18px, 4vw, 32px); }
+.auth-card h1 { overflow-wrap: anywhere; }
+#auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 10px; background: var(--bg); }
+#auth-tabs a { display: grid; place-items: center; min-height: 44px; padding: 6px; border: 1px solid transparent; border-radius: 7px; color: var(--muted); font-size: 15px; }
+#auth-tabs a[aria-current] { color: var(--green); background: white; border-color: #a8b6aa; text-decoration: none; }
+#auth-tabs a:hover { text-decoration: underline; }
+.auth-field input { margin: 0; width: 100%; min-width: 0; border-color: #77887c; }
+.auth-field small, .import-label small { font-size: 13px; font-weight: 400; color: var(--muted); }
+.auth-field .field-error, .auth-status.error, #import-status.error { color: #8b3029; }
+.field-error:empty { display: none; }
+.auth-field input[aria-invalid="true"] { border-color: #8b3029; }
+.show-password { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-bottom: 8px; cursor: pointer; }
+.show-password input { width: 18px; height: 18px; min-height: 0; padding: 0; margin: 0; accent-color: var(--green); }
+.auth-status, #import-status { margin: 12px 0 0; overflow-wrap: anywhere; }
+.auth-card button:disabled { cursor: wait; opacity: .75; }
 input[type=hidden] { display: none; }
-#repositories .projects { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); align-items: start; }
-.repo-languages { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+#repositories .projects { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); grid-auto-rows: 1fr; }
+[data-repository] { position: relative; display: flex; flex-direction: column; min-width: 0; transition: border-color 150ms ease; }
+[data-repository] h3 { margin: 0 0 8px; }
+[data-repository] p { margin: 0 0 20px; }
+.repo-languages { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; margin-top: auto; min-height: 44px; }
 .repo-pie { display: block; flex: 0 0 36px; width: 36px; height: 36px; border-radius: 50%; }
 .repo-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
 .repo-legend li { display: flex; align-items: center; gap: 5px; }
 .repo-language-dot { width: 9px; height: 9px; border-radius: 50%; }
-.repo-readme { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 12px; }
-.repo-readme summary { color: var(--green); font-weight: 600; cursor: pointer; }
-.repo-readme-body { margin-top: 12px; max-height: 360px; overflow: auto; overflow-wrap: anywhere; font-size: 14px; }
-.repo-readme-body :is(h1, h2, h3, h4, h5, h6) { font-size: 17px; line-height: 1.3; margin-bottom: 8px; letter-spacing: normal; }
+.repo-open { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; padding: 12px 0 0; min-height: 36px; color: var(--green); background: transparent; border: 0; border-top: 1px solid var(--line); border-radius: 0; text-decoration: none; font: 600 14px/1.5 Arial, sans-serif; }
+.repo-open::before { content: ''; position: absolute; inset: 0; border-radius: 16px; cursor: pointer; }
+.repo-open:hover { filter: none; }
+.repo-open::after { content: '+'; font-size: 20px; line-height: 1; font-weight: 400; }
+.repo-open:focus-visible { outline: none; }
+.repo-open:focus-visible::before { outline: 3px solid #496bd2; outline-offset: 3px; }
+@media (hover: hover) { [data-repository]:hover { border-color: var(--green); } }
+html.repo-dialog-open { overflow: hidden; }
+#repo-dialog { width: min(800px, calc(100% - 32px)); height: min(680px, calc(100% - 32px)); height: min(680px, calc(100dvh - 32px)); max-width: none; max-height: none; box-sizing: border-box; padding: 0; margin: auto; overflow: hidden; color: var(--ink); background: white; border: 1px solid var(--line); border-radius: 16px; }
+#repo-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+#repo-dialog::backdrop { background: rgb(14 23 18 / 57%); }
+.repo-dialog-header, .repo-dialog-footer { padding: 14px clamp(16px, 3vw, 28px); }
+.repo-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); }
+.repo-dialog-header h2 { margin: 0; font-size: clamp(20px, 3vw, 26px); overflow-wrap: anywhere; }
+.repo-close { flex: none; min-height: 44px; width: 44px; padding: 0; color: var(--ink); background: transparent; border: 0; font-size: 28px; font-weight: 400; line-height: 1; }
+.repo-close:hover { background: var(--bg); }
+.repo-dialog-content { overflow: auto; overscroll-behavior: contain; padding: clamp(16px, 3vw, 28px); }
+.repo-dialog-content:focus-visible { outline-offset: -4px; }
+.repo-dialog-footer { display: flex; border-top: 1px solid var(--line); }
+.repo-github { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+.repo-readme-body { overflow-wrap: anywhere; font-size: 15px; }
+.repo-readme-body :is(h1, h2, h3, h4, h5, h6) { font-size: 18px; line-height: 1.3; margin: 1.25em 0 .5em; letter-spacing: normal; }
+.repo-readme-body h1 { font-size: 24px; }
+.repo-readme-body > :first-child { margin-top: 0; }
 .repo-readme-body img { max-width: 100%; height: auto; }
 .repo-readme-body pre { overflow: auto; padding: 10px; background: var(--bg); border-radius: 6px; }
+.repo-readme-body table { display: block; overflow: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  #repo-dialog[open]::backdrop { animation: repo-dim 180ms ease-out; }
+  #repo-dialog.is-closing::backdrop { animation: repo-undim 140ms ease-in forwards; }
+}
+@keyframes repo-dim { from { opacity: 0; } to { opacity: 1; } }
+@keyframes repo-undim { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { [data-repository] { transition: none; } }
 @media(max-width:600px) {
   .feed-controls { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
   .feed-controls label:first-child { grid-column: 1 / -1; }
   .back-to-top { right: 12px; bottom: 12px; }
+  body[data-screen="login"] { position: relative; }
+  body[data-screen="login"] .back-to-top { position: absolute; right: 24px; bottom: 16px; }
   #repositories .projects { grid-template-columns: 1fr; }
 }

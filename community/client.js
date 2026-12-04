@@ -7,7 +7,7 @@ import {
   getDatabase, ref, get, set, update, push, onValue, runTransaction, serverTimestamp, connectDatabaseEmulator,
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js';
 import {firebaseConfig} from './config.js';
-import {commentBody, username, importRows, postsFromSnapshot} from './model.js';
+import {commentBody, username, importRows, postsFromSnapshot, readProfile} from './model.js';
 
 const localTest = ['127.0.0.1','localhost'].includes(location.hostname) && location.port === '9212';
 const config = localTest ? {projectId: 'demo-community', databaseURL: 'https://demo-community-default-rtdb.firebaseio.com', apiKey: 'demo-key', appId: '1:123:web:demo'} : firebaseConfig;
@@ -31,7 +31,15 @@ export function observeIdentity(changed, failed) {
     changed({user, profile: null, ready: !user});
     if (!user) return;
     stopProfile = onValue(path('profiles/' + user.uid), snap => {
-      if (auth.currentUser?.uid === user.uid) changed({user, profile: snap.val(), ready: true});
+      if (auth.currentUser?.uid !== user.uid) return;
+      let profile;
+      try { profile = readProfile(snap.val()); }
+      catch (error) {
+        changed({user, profile: null, ready: false});
+        failed(error);
+        return;
+      }
+      changed({user, profile, ready: true});
     }, failed);
   }, failed);
   return () => { stopAuth(); stopProfile(); };
@@ -49,7 +57,9 @@ export async function createProfile(value) {
   } catch (error) {
     const existing = (await get(path('profiles/' + uid))).val();
     if (existing?.name === name) return;
-    if ((await get(path('names/' + key))).exists()) throw new Error('Это имя уже занято. Выберите другое.');
+    if ((await get(path('names/' + key))).exists()) {
+      throw Object.assign(new Error('Это имя уже занято. Выберите другое.'), {code: 'community/name-taken'});
+    }
     throw error;
   }
 }
