@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="base-uri 'none'; object-src 'none'; form-action 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com https://www.google.com/recaptcha/ https://www.recaptcha.net/recaptcha/ https://*.firebaseio.com/.lp">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Портфолио aDlnOcOM, группа 2252. Проекты, учебная форма и лаборатория.">
@@ -22,9 +24,7 @@
       <a href="#portfolio" aria-current="page">Портфолио</a>
       <a href="#catalog">Каталог</a>
       <a href="comments.html" target="_blank" rel="noopener noreferrer">Комментарии</a>
-      <a href="#exam">Запись</a>
       <a href="#lab">Лаборатория</a>
-      <a href="#relax">Relax</a>
     </nav>
     <details class="profile-menu">
       <summary aria-label="Меню профиля"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20v-2a7.5 7.5 0 0 1 15 0v2"/></svg><span class="profile-label">Профиль</span><span aria-hidden="true">⌄</span></summary>
@@ -76,6 +76,7 @@
             <a class="repo-open" href="https://github.com/aDlnOcOM/FLURUX" target="_blank" rel="noopener noreferrer">Читать README</a>
           </article>
         </div>
+        <p id="repo-empty" class="muted" hidden>Пока нет выставленных репозиториев.</p>
         <dialog id="repo-dialog" aria-labelledby="repo-dialog-title">
           <header class="repo-dialog-header">
             <h2 id="repo-dialog-title"></h2>
@@ -103,9 +104,11 @@
       </section>
     </section>
 
-    <section id="exam" class="page container" aria-labelledby="exam-title" hidden>
-      <h1 id="exam-title">Запись на зачёт / экзамен</h1>
-      <p class="intro">Выберите предмет и время. Перед подтверждением проверьте данные.</p>
+    <section id="lab" class="page container" aria-labelledby="lab-title" hidden>
+      <h1 id="lab-title">Лаборатория</h1>
+      <section id="exam" class="block" aria-labelledby="exam-title">
+      <h2 id="exam-title">Запись на зачёт / экзамен</h2>
+      <p>Заполните форму, чтобы скачать заявку в PDF. Данные остаются в вашем браузере.</p>
       <form id="exam-form" class="card">
         <div class="form-columns">
           <fieldset><legend>О студенте</legend>
@@ -127,19 +130,10 @@
         </div>
         <p class="muted">* Обязательные поля</p>
         <p id="form-error" class="error" role="alert"></p>
-        <div class="center"><button type="submit">Записаться →</button></div>
+        <div class="center"><button type="submit">Записаться</button></div>
       </form>
-      <section id="review" class="block" aria-labelledby="review-title" hidden>
-        <h2 id="review-title" tabindex="-1">Проверьте и подтвердите запись на зачёт</h2>
-        <div class="card"><table><caption class="visually-hidden">Данные записи</caption><tbody id="review-body"></tbody></table></div>
-        <div class="actions center"><button id="edit-record" class="secondary" type="button">Изменить</button><button id="confirm-record" type="button">Подтвердить</button></div>
+      <p id="exam-result" class="success" role="status" hidden>Заявка готова. <a id="exam-download" download="Заявка на экзамен.pdf">Скачать PDF ещё раз</a></p>
       </section>
-      <p id="exam-result" class="success" role="status" hidden></p>
-      <p class="muted small">Учебная форма: данные не отправляются в университет.</p>
-    </section>
-
-    <section id="lab" class="page container" aria-labelledby="lab-title" hidden>
-      <h1 id="lab-title">Лаборатория</h1>
       <section class="block"><h2>Записная книжка</h2>
         <div class="card"><label>Сохранённые записи<textarea id="notes" rows="5" readonly placeholder="Пока нет записей"></textarea></label>
           <form id="notes-form" class="note-input"><label>Новая запись<input id="new-note" type="text" required maxlength="500" placeholder="Введите текст" pattern=".*\S.*"></label><button type="submit">Сохранить</button><button id="clear-notes" class="secondary" type="button">Стереть все записи</button></form>
@@ -163,14 +157,6 @@
       </section>
     </section>
 
-    <section id="relax" class="page relax" aria-labelledby="relax-title" hidden>
-      <video id="nature-video" muted loop playsinline preload="none" poster="assets/landscape.svg" aria-label="Видео: цветы на ветру без звука"><source src="assets/nature.mp4" type="video/mp4"></video>
-      <div class="relax-content"><h1 id="relax-title">Relax</h1><div class="relax-bottom">
-        <div class="audio-card"><h2>Звук воды</h2><audio id="nature-audio" controls loop preload="none" aria-label="Звук воды"><source src="assets/water.wav" type="audio/wav">Ваш браузер не поддерживает аудио.</audio></div>
-        <div class="actions"><button id="video-toggle" type="button" aria-pressed="false">Включить видео</button><button id="reduce-motion" class="secondary" type="button">Остановить движение</button></div>
-        <p id="media-status" role="status"></p>
-      </div></div>
-    </section>
   </main>
   <footer class="footer container">aDlnOcOM © 2026</footer>
   <noscript><p class="container">Для переключения страниц и работы форм включите JavaScript.</p></noscript>

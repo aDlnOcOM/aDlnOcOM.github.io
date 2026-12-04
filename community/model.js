@@ -127,7 +127,7 @@ export function errorMessage(error) {
   if (code.includes('permission')) return 'Firebase отклонил запрос. Проверьте права аккаунта и опубликованные правила базы.';
   if (code.includes('network') || code.includes('unavailable') || error instanceof TypeError) return 'Не удалось подключиться к Firebase. Проверьте интернет и обновите страницу.';
   const messages = {
-    'auth/email-already-in-use': 'Этот email уже зарегистрирован. Войдите или восстановите пароль.',
+    'auth/email-already-in-use': 'Не удалось создать аккаунт с этими данными. Попробуйте войти или восстановить пароль.',
     'auth/invalid-credential': 'Проверьте email и пароль.',
     'auth/wrong-password': 'Проверьте email и пароль.',
     'auth/user-not-found': 'Проверьте email и пароль.',

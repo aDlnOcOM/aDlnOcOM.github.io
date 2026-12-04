@@ -1,23 +1,18 @@
 // Переключение страниц внутри одного HTML-файла.
 const pages = document.querySelectorAll('.page');
-const video = document.getElementById('nature-video');
-const audio = document.getElementById('nature-audio');
-const videoButton = document.getElementById('video-toggle');
 const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 function showPage() {
   const hash = location.hash.slice(1);
-  const pageId = ['exam', 'lab', 'relax'].includes(hash) ? hash : 'portfolio';
+  const pageId = ['exam', 'lab'].includes(hash) ? 'lab' : 'portfolio';
   pages.forEach(page => { page.hidden = page.id !== pageId; });
   document.querySelectorAll('nav a').forEach(link => {
     if (link.getAttribute('href') === '#' + (hash === 'catalog' ? 'catalog' : pageId)) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });
-  document.body.classList.toggle('relax-active', pageId === 'relax');
   document.title = (pageId === 'portfolio' ? 'Портфолио' : document.querySelector('#' + pageId + ' h1').textContent) + ' — aDlnOcOM';
-  if (pageId !== 'relax') { video.pause(); audio.pause(); }
   if (pageId !== 'lab') stopMotion();
-  if (['about', 'catalog', 'community'].includes(hash)) document.getElementById(hash).scrollIntoView();
+  if (['about', 'catalog', 'community', 'exam'].includes(hash)) document.getElementById(hash).scrollIntoView();
   else if (hash === 'main') document.getElementById('main').focus();
   else window.scrollTo(0, 0);
 }
@@ -25,7 +20,7 @@ window.addEventListener('hashchange', showPage);
 
 // HTML5 проверяет required, pattern и типы полей до события submit.
 const examForm = document.getElementById('exam-form');
-const review = document.getElementById('review');
+const download = document.getElementById('exam-download');
 const result = document.getElementById('exam-result');
 const formError = document.getElementById('form-error');
 const day = document.getElementById('day');
@@ -47,12 +42,13 @@ examForm.addEventListener('invalid', () => {
 }, true);
 
 examForm.addEventListener('input', () => {
-  review.hidden = true;
+  if (download.hasAttribute('href')) URL.revokeObjectURL(download.href);
+  download.removeAttribute('href');
   result.hidden = true;
   formError.textContent = '';
 });
 
-examForm.addEventListener('submit', event => {
+examForm.addEventListener('submit', async event => {
   event.preventDefault();
   const data = new FormData(examForm);
   const rows = [
@@ -62,34 +58,20 @@ examForm.addEventListener('submit', event => {
     ['Дата и время', data.get('day') + ' ' + ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'][Number(month.value) - 1] + ', ' + data.get('time')],
     ['Форма сдачи', data.get('mode')]
   ];
-  const body = document.getElementById('review-body');
-  body.replaceChildren();
-  rows.forEach(([label, value]) => {
-    const row = document.createElement('tr');
-    const heading = document.createElement('th');
-    const cell = document.createElement('td');
-    heading.scope = 'row';
-    heading.textContent = label;
-    cell.textContent = String(value).trim();
-    row.append(heading, cell);
-    body.append(row);
-  });
-  formError.textContent = '';
-  result.hidden = true;
-  review.hidden = false;
-  document.getElementById('confirm-record').disabled = false;
-  document.getElementById('review-title').focus();
-  review.scrollIntoView({ block: 'start' });
-});
-document.getElementById('edit-record').addEventListener('click', () => {
-  review.hidden = true;
-  examForm.elements.student.focus();
-});
-document.getElementById('confirm-record').addEventListener('click', event => {
-  result.textContent = '✓ Запись подтверждена. ' + examForm.elements.student.value.trim() + ', группа ' + examForm.elements.group.value.trim() + '.';
-  result.hidden = false;
-  event.currentTarget.disabled = true;
-  result.scrollIntoView({ block: 'center' });
+  const submit = examForm.querySelector('[type=submit]');
+  if (submit.disabled) return;
+  submit.disabled = true;
+  try {
+    const {examPdf} = await import('./exam-pdf.js');
+    const blob = await examPdf(rows);
+    if ([...new FormData(examForm)].some(([key, value]) => data.get(key) !== value)) return;
+    if (download.hasAttribute('href')) URL.revokeObjectURL(download.href);
+    download.href = URL.createObjectURL(blob);
+    result.hidden = false;
+    download.click();
+  } catch {
+    formError.textContent = 'Не удалось создать PDF. Попробуйте ещё раз.';
+  } finally { submit.disabled = false; }
 });
 
 // Записная книжка: используем только собственный ключ localStorage.
@@ -206,19 +188,6 @@ fishButton.addEventListener('click', () => {
 });
 draw();
 
-// Медиа запускаются по выбору пользователя, звук — штатным HTML5-плеером.
-function updateVideoButton() {
-  videoButton.textContent = video.paused ? 'Включить видео' : 'Приостановить видео';
-  videoButton.setAttribute('aria-pressed', String(!video.paused));
-}
-video.addEventListener('play', updateVideoButton);
-video.addEventListener('pause', updateVideoButton);
-videoButton.addEventListener('click', async () => {
-  if (!video.paused) { video.pause(); return; }
-  try { await video.play(); }
-  catch { document.getElementById('media-status').textContent = 'Не удалось включить видео. Проверьте файл assets/nature.mp4.'; }
-});
-document.getElementById('reduce-motion').addEventListener('click', () => { video.pause(); stopMotion(); });
-motionPreference.addEventListener('change', event => { if (event.matches) { video.pause(); stopMotion(); } });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { video.pause(); stopMotion(); } });
+motionPreference.addEventListener('change', event => { if (event.matches) stopMotion(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopMotion(); });
 showPage();

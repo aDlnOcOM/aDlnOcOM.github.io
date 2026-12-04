@@ -7,6 +7,10 @@ const auth = 'http://127.0.0.1:9211/identitytoolkit.googleapis.com/v1/accounts:'
 const namespace = 'demo-community-default-rtdb';
 const clock = {'.sv': 'timestamp'};
 const run = Date.now().toString(36);
+const approve = (user, id, body, expires = Date.now() + 120000) => fetch(database + '/community/moderation/' + user.localId + '.json?ns=' + namespace, {
+  method: 'PUT', headers: {Authorization: 'Bearer owner', 'Content-Type': 'application/json'},
+  body: JSON.stringify({strikes: 0, approved: {id, body, expires, archive: id.endsWith('-archive')}}),
+});
 
 async function authRequest(method, payload) {
   const result = await fetch(auth + method + '?key=demo-key', {
@@ -62,11 +66,21 @@ test('Firebase Auth and Database enforce the community lifecycle', async () => {
   const id = 'post-' + run, post = 'posts/' + id;
   const body = {uid: alice.localId, author: name, body: 'Проверка', createdAt: clock};
   await denied(dbRequest('PUT', post, null, body));
+  await denied(dbRequest('PUT', post, alice, body));
+  await denied(dbRequest('PUT', 'moderation/' + alice.localId, alice, {strikes: 0}));
+  await denied(dbRequest('GET', 'moderation/' + alice.localId, bob));
+  await allowed(approve(alice, id, body.body, 1));
+  await denied(dbRequest('PUT', post, alice, body));
+  await allowed(approve(alice, id, body.body));
+  await denied(dbRequest('PUT', post, alice, {...body, body: 'Другой текст'}));
   await allowed(dbRequest('PUT', post, alice, body));
   const published = await allowed(dbRequest('GET', post, null));
   assert.equal(published.author, name);
   await denied(dbRequest('PATCH', post, bob, {body: 'Чужая правка', updatedAt: clock}));
-  await allowed(dbRequest('PATCH', post, alice, {body: 'Правка\nна двух строках', updatedAt: clock}));
+  const edit = {body: 'Правка\nна двух строках', updatedAt: clock};
+  await denied(dbRequest('PATCH', post, alice, edit));
+  await allowed(approve(alice, id, edit.body));
+  await allowed(dbRequest('PATCH', post, alice, edit));
   await denied(dbRequest('PUT', post + '/votes/' + alice.localId, bob, -1));
   await allowed(dbRequest('PUT', post + '/votes/' + bob.localId, bob, 1));
   await allowed(dbRequest('PUT', post + '/votes/' + bob.localId, bob, -1));
@@ -80,9 +94,16 @@ test('Firebase Auth and Database enforce the community lifecycle', async () => {
   }));
   await allowed(dbRequest('PUT', post + '/pinnedAt', alice, clock));
   await allowed(dbRequest('DELETE', post + '/pinnedAt', alice));
+  const portfolio = {revision: crypto.randomUUID(), repos: [{name: 'sample.repo', description: ''}]};
+  await denied(dbRequest('PUT', 'portfolio', bob, portfolio));
+  await allowed(dbRequest('PUT', 'portfolio', alice, portfolio));
+  assert.equal((await allowed(dbRequest('GET', 'portfolio', null))).repos[0].name, 'sample.repo');
+  await denied(dbRequest('PUT', 'portfolio', alice, {revision: crypto.randomUUID(), repos: [{name: 'aDlnOcOM.github.io', description: ''}]}));
+  await allowed(dbRequest('PUT', 'portfolio', alice, {revision: crypto.randomUUID()}));
 
   const archive = {sourceId: id, sourceAuthor: name, author: name, body: 'Архив', createdAt: 1000};
   await denied(dbRequest('PUT', post + '-archive', bob, archive));
+  await allowed(approve(alice, id + '-archive', archive.body));
   await allowed(dbRequest('PUT', post + '-archive', alice, archive));
   await denied(dbRequest('DELETE', post, bob));
   await allowed(dbRequest('DELETE', post, alice));

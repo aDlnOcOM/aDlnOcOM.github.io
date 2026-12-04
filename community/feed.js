@@ -1,4 +1,5 @@
 import {errorMessage, exportRows, readArchiveFile, visiblePosts} from './model.js';
+import {portfolioEditor} from './portfolio-editor.js';
 
 const byId = id => document.getElementById(id);
 const date = new Intl.DateTimeFormat('ru-RU', {dateStyle: 'medium', timeStyle: 'short'});
@@ -20,12 +21,25 @@ function button(text, handler, action, pressed) {
 export function startFeed(client, notice, fail) {
   const account = document.body.dataset.screen === 'account';
   const feed = byId('feed');
+  const updateEditor = account ? portfolioEditor(client) : null;
   let posts = [], loaded = false, session = {}, saved = {}, admin = false;
+  let savedStatus = 'Загрузка избранного…';
+  let mute = {}, muteTimer;
+  const muted = () => mute.permanent || mute.until > Date.now();
   let privateListeners = [], tab = new URLSearchParams(location.search).get('tab') === 'saved' ? 'saved' : 'own';
   let edit = null, target = location.hash.slice(1);
   const pending = new Set();
   const canWrite = () => Boolean(session.user && session.profile);
   const isSaved = post => saved[post.id] === post.createdAt;
+
+  function commentLinks(container, entries, empty) {
+    const links = visiblePosts(entries).map(post => {
+      const link = element('a', 'u/' + post.author + ' · ' + post.body.slice(0, 85), 'starred-entry');
+      link.href = '#comment-' + post.id;
+      return link;
+    });
+    container.replaceChildren(...(links.length ? links : [element('p', empty, 'muted')]));
+  }
 
   async function act(key, operation, success) {
     if (pending.has(key)) return false;
@@ -53,7 +67,7 @@ export function startFeed(client, notice, fail) {
     }
     article.append(meta);
     const own = canWrite() && session.user.uid === post.uid;
-    if (own && edit?.id === post.id) {
+    if (own && !muted() && edit?.id === post.id) {
       const form = element('form'), field = element('textarea');
       field.value = edit.body;
       field.rows = 4; field.required = true; field.maxLength = 3000;
@@ -88,7 +102,7 @@ export function startFeed(client, notice, fail) {
         () => act(post.id + '/pin', () => client.setPinned(post.id, !post.pinnedAt)), 'pin', Boolean(post.pinnedAt)));
     }
     if (own && edit?.id !== post.id) {
-      controls.append(button('Редактировать', () => {
+      if (!muted()) controls.append(button('Редактировать', () => {
         edit = {id: post.id, body: post.body}; render();
         byId(article.id)?.querySelector('textarea')?.focus();
       }, 'edit'));
@@ -101,8 +115,13 @@ export function startFeed(client, notice, fail) {
   }
 
   function render() {
+    const muteNote = byId('mute-status');
+    muteNote.hidden = !muted();
+    muteNote.textContent = muted() ? (mute.permanent ? 'Публикация и редактирование заблокированы бессрочно.' :
+      'Публикация и редактирование заблокированы до ' + date.format(mute.until) + '.') : '';
     let list;
     if (account) {
+      updateEditor(canWrite() && admin ? session.user.uid : null);
       byId('account-content').hidden = !canWrite();
       byId('account-guest').hidden = canWrite();
       byId('account-info').textContent = !session.ready ? 'Подключение…' :
@@ -126,17 +145,15 @@ export function startFeed(client, notice, fail) {
     } else {
       byId('guest-prompt').hidden = Boolean(session.user);
       byId('needs-profile').hidden = !session.ready || !session.user || canWrite();
-      byId('comment-form').hidden = !canWrite();
-      byId('import-label').hidden = !admin || !canWrite();
+      byId('comment-form').hidden = !canWrite() || muted();
+      byId('import-label').hidden = !admin || !canWrite() || muted();
       byId('export').disabled = !loaded;
       list = visiblePosts(posts, byId('search').value, byId('sort').value);
-      const featured = visiblePosts(posts.filter(p => p.pinnedAt || isSaved(p)));
-      const links = featured.map(post => {
-        const link = element('a', 'u/' + post.author + ' · ' + post.body.slice(0, 85), 'starred-entry');
-        link.href = '#comment-' + post.id;
-        return link;
-      });
-      byId('featured').replaceChildren(...(links.length ? links : [element('p', 'Пока нет закреплённых или избранных комментариев.', 'muted')]));
+      commentLinks(byId('featured'), posts.filter(p => p.pinnedAt), loaded ? 'Закреплённых комментариев пока нет.' : 'Загрузка…');
+      byId('favorites-guest').hidden = Boolean(session.user) || !session.ready;
+      const favorites = byId('favorite-links');
+      if (session.ready && !session.user) favorites.replaceChildren();
+      else commentLinks(favorites, posts.filter(isSaved), savedStatus || (loaded ? 'В избранном пока пусто.' : 'Загрузка…'));
     }
     byId('count').textContent = loaded ? 'Комментариев: ' + list.length : 'Загрузка ленты…';
     const focus = document.activeElement;
@@ -159,7 +176,7 @@ export function startFeed(client, notice, fail) {
       tab = name; history.replaceState(null, '', name === 'saved' ? '?tab=saved' : location.pathname); render();
     });
   } else {
-    const search = byId('search'), sort = byId('sort'), starred = byId('starred');
+    const search = byId('search'), sort = byId('sort');
     const key = 'adlnocom.community.sort';
     try {
       const last = sessionStorage.getItem(key);
@@ -167,28 +184,35 @@ export function startFeed(client, notice, fail) {
     } catch {}
     search.addEventListener('input', render);
     sort.addEventListener('change', () => { try { sessionStorage.setItem(key, sort.value); } catch {} render(); });
-    starred.addEventListener('click', event => {
-      const link = event.target.closest('.starred-entry');
-      if (!link) return;
-      event.preventDefault(); starred.open = false; search.value = ''; render();
-      const article = byId(link.hash.slice(1));
-      if (article) {
-        history.replaceState(null, '', link.hash);
-        article.focus({preventScroll: true}); article.scrollIntoView({block: 'start'});
-      }
-    });
-    document.addEventListener('click', event => { if (!starred.contains(event.target)) starred.open = false; });
-    starred.addEventListener('keydown', event => {
-      if (event.key === 'Escape') { starred.open = false; starred.querySelector('summary').focus(); }
-    });
+    for (const menu of [byId('starred'), byId('favorites')]) {
+      menu.addEventListener('click', event => {
+        const link = event.target.closest('.starred-entry');
+        if (!link) return;
+        event.preventDefault();
+        menu.open = false;
+        const id = link.hash.slice(1);
+        if (!byId(id)) { search.value = ''; render(); }
+        const article = byId(id);
+        if (article) {
+          history.replaceState(null, '', link.hash);
+          article.focus({preventScroll: true}); article.scrollIntoView({block: 'start'});
+        }
+      });
+      document.addEventListener('click', event => { if (!menu.contains(event.target)) menu.open = false; });
+      menu.addEventListener('keydown', event => {
+        if (event.key === 'Escape') { menu.open = false; menu.querySelector('summary').focus(); }
+      });
+    }
     byId('comment-form').addEventListener('submit', async event => {
       event.preventDefault();
       if (!canWrite()) return;
       const form = event.currentTarget, field = form.elements.body, submitted = field.value;
       const submit = form.querySelector('button');
       submit.disabled = true;
+      submit.textContent = 'Проверяем текст…';
       if (await act('create', () => client.createPost(session.profile.name, submitted), 'Комментарий опубликован.') && field.value === submitted) form.reset();
       submit.disabled = false;
+      submit.textContent = 'Опубликовать';
     });
     byId('export').addEventListener('click', () => {
       const url = URL.createObjectURL(new Blob([JSON.stringify(exportRows(posts), null, 2)], {type: 'application/json'}));
@@ -218,16 +242,29 @@ export function startFeed(client, notice, fail) {
     byId('count').textContent = 'Не удалось загрузить ленту.'; fail(error);
   });
   client.observeIdentity(value => {
-    if (value.user?.uid !== session.user?.uid) {
+    const previousUid = session.user?.uid;
+    session = value;
+    if (value.user?.uid !== previousUid) {
       for (const stop of privateListeners) stop();
       privateListeners = []; admin = false; saved = {}; edit = null;
+      savedStatus = 'Загрузка избранного…';
+      mute = {}; clearTimeout(muteTimer);
+      if (!account) byId('favorites').open = false;
       byId('comment-form')?.reset();
       if (value.user) {
         const uid = value.user.uid;
-        privateListeners.push(client.observeAdmin(uid, val => { if (session.user?.uid === uid) { admin = val; render(); } }, fail));
-        privateListeners.push(client.observeSaved(uid, val => { if (session.user?.uid === uid) { saved = val; render(); } }, fail));
+        privateListeners.push(client.observeMute(uid, val => {
+          if (session.user?.uid !== uid) return;
+          mute = val; clearTimeout(muteTimer);
+          if (!mute.permanent && mute.until > Date.now()) muteTimer = setTimeout(render, mute.until - Date.now() + 100);
+          render();
+        }, fail));
+        privateListeners.push(client.observeAdmin(uid, val => { if (session.user?.uid === uid) { admin = val; render(); } },
+          error => { if (session.user?.uid === uid) { admin = false; render(); fail(error); } }));
+        privateListeners.push(client.observeSaved(uid, val => { if (session.user?.uid === uid) { saved = val; savedStatus = ''; render(); } },
+          error => { if (session.user?.uid === uid) { saved = {}; savedStatus = 'Не удалось загрузить избранное.'; render(); fail(error); } }));
       }
     }
-    session = value; render();
+    render();
   }, fail);
 }

@@ -1,4 +1,5 @@
 import {authErrors, errorMessage} from './model.js';
+import {remainingDelay, recordFailure, clearFailures} from './login-throttle.js';
 
 const byId = id => document.getElementById(id);
 const modes = {
@@ -14,6 +15,8 @@ const errorFields = {
 };
 
 export function startLogin(client, notice, fail) {
+  // The SDK retries the provider challenge on sign-in if preloading is unavailable.
+  client.warmAuthProtection().catch(() => {});
   const form = byId('auth-form');
   const fields = form.elements;
   const params = new URLSearchParams(location.search);
@@ -26,6 +29,7 @@ export function startLogin(client, notice, fail) {
   let session = {};
   let mode = page;
   let busy = false;
+  let cooldownTimer;
   let signedInUid = null;
   const continueLink = byId('already').querySelector('a');
   continueLink.href = next;
@@ -88,8 +92,11 @@ export function startLogin(client, notice, fail) {
       fields.password.type = fields.confirm.type = 'password';
       if (mode === 'profile') fields.password.value = fields.confirm.value = '';
     }
-    submit.disabled = false;
-    submit.textContent = screen.action;
+    clearTimeout(cooldownTimer);
+    const delay = mode === 'profile' ? 0 : remainingDelay();
+    submit.disabled = delay > 0;
+    submit.textContent = delay > 0 ? 'Повторить через ' + Math.ceil(delay / 1000) + ' с' : screen.action;
+    if (delay > 0) cooldownTimer = setTimeout(render, Math.min(delay, 1000));
     form.removeAttribute('aria-busy');
     if (previousMode !== mode && mode === 'profile' && !form.hidden) fields.username.focus();
   }
@@ -97,6 +104,7 @@ export function startLogin(client, notice, fail) {
   reveal.addEventListener('change', () => {
     fields.password.type = fields.confirm.type = reveal.checked ? 'text' : 'password';
   });
+  window.addEventListener('storage', render);
   form.addEventListener('focusout', event => {
     const input = event.target;
     if (!busy && input.name && !input.disabled && input.value && !input.hasAttribute('aria-invalid')) {
@@ -120,7 +128,7 @@ export function startLogin(client, notice, fail) {
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    if (busy || !session.ready || form.hidden) return;
+    if (busy || !session.ready || form.hidden || (mode !== 'profile' && remainingDelay())) return;
     notice('');
     const data = values();
     const errors = authErrors(mode, data);
@@ -142,6 +150,7 @@ export function startLogin(client, notice, fail) {
         notice('Если аккаунт существует, на почту придёт письмо для сброса пароля.');
       } else if (mode === 'login') {
         const {user} = await client.logIn(email, data.password);
+        clearFailures();
         fields.password.value = '';
         signedInUid = user.uid;
       } else {
@@ -152,7 +161,7 @@ export function startLogin(client, notice, fail) {
         await client.createProfile(data.username);
         location.assign(next);
       }
-    } catch (error) { failure = error; }
+    } catch (error) { recordFailure(error.code); failure = error; }
     finally { busy = false; render(); }
     if (failure) {
       const input = fields.namedItem(errorFields[failure.code] || '');

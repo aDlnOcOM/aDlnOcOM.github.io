@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="ru">
 <head>
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="base-uri 'none'; object-src 'none'; form-action 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com https://www.google.com/recaptcha/ https://www.recaptcha.net/recaptcha/ https://*.firebaseio.com/.lp">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#245c42">
@@ -37,15 +39,24 @@
           <p id="needs-profile" hidden><a href="login.html?next=comments">Выбрать имя для публикаций</a></p>
           <form id="comment-form" hidden>
             <label>Новый комментарий<textarea name="body" rows="4" maxlength="3000" required></textarea></label>
+            <p class="small muted">Перед публикацией текст проверяет Gemini. За брань и агрессию — мут на 20 минут. При повторениях — 40 минут, сутки, затем бессрочно.</p>
             <button type="submit">Опубликовать</button>
           </form>
+          <p id="mute-status" class="muted" role="status" hidden></p>
         </div>
         <div class="feed-controls">
           <label>Поиск<input id="search" type="search" placeholder="Текст или автор"></label>
           <label>Сортировка<select id="sort"><option value="new">Сначала новые</option><option value="old">Сначала старые</option><option value="rating">По рейтингу</option></select></label>
-          <details id="starred" class="starred">
+          <details id="starred" class="starred" name="comment-lists">
             <summary class="button secondary"><span aria-hidden="true">★</span> star'ed</summary>
-            <div id="featured" class="starred-list" role="region" aria-label="Закреплённые и избранные комментарии"></div>
+            <div id="featured" class="starred-list" role="region" aria-label="Закреплённые комментарии"></div>
+          </details>
+          <details id="favorites" class="starred" name="comment-lists">
+            <summary class="button secondary">Избранное</summary>
+            <div class="starred-list" role="region" aria-label="Мои избранные комментарии">
+              <p id="favorites-guest" class="muted" hidden><a href="login.html?next=comments">Войдите</a>, чтобы увидеть своё избранное.</p>
+              <div id="favorite-links"></div>
+            </div>
           </details>
         </div>
         <p id="count" class="muted" role="status">Загрузка ленты…</p>

@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="ru">
 <head>
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="base-uri 'none'; object-src 'none'; form-action 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com https://www.google.com/recaptcha/ https://www.recaptcha.net/recaptcha/ https://*.firebaseio.com/.lp">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#245c42">
@@ -36,6 +38,15 @@
         <div><h1 id="account-name"></h1><p id="joined" class="muted"></p><p id="admin-label" class="tag" hidden>Администратор</p></div>
         <a class="button secondary" href="comments.html" target="_blank" rel="noopener noreferrer">К обсуждениям</a>
       </header>
+      <p id="mute-status" class="muted" role="status" hidden></p>
+      <section class="card block" id="portfolio-editor" aria-labelledby="portfolio-heading" hidden>
+        <h2 id="portfolio-heading">Репозитории в портфолио</h2>
+        <form id="portfolio-form">
+          <fieldset id="repo-choices" disabled><legend>Показывать на главной</legend></fieldset>
+          <div class="actions"><button type="submit" disabled>Сохранить выбор</button><button type="button" class="secondary" id="repo-reload" hidden>Обновить список</button></div>
+          <p id="portfolio-status" class="muted" role="status"></p>
+        </form>
+      </section>
       <div class="community-layout block">
         <section aria-label="Комментарии пользователя">
           <div class="tab-row"><button type="button" id="own-tab">Мои комментарии</button><button type="button" id="saved-tab" class="secondary">Избранное</button></div>

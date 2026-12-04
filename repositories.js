@@ -1,8 +1,8 @@
 'use strict';
 (() => {
   const owner = 'aDlnOcOM';
-  const colours = ['#0c2b24', '#ffd05f', '#8665a0', '#a1ddf1'];
-  const format = new Intl.NumberFormat('ru', {style: 'percent', maximumFractionDigits: 1});
+  const percent = new Intl.NumberFormat('ru', {style: 'percent', maximumFractionDigits: 2});
+  const smallPercent = new Intl.NumberFormat('ru', {style: 'percent', maximumSignificantDigits: 2});
   const tags = new Set('A BLOCKQUOTE BR CODE DD DIV DL DT EM H1 H2 H3 H4 H5 H6 HR IMG KBD LI OL P PRE S STRONG TABLE TBODY TD TH THEAD TR UL'.split(' '));
   const ignored = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'FORM', 'TEMPLATE', 'SVG']);
   const displayName = value => value.replace(/\bShev[\s._-]+B(?:[\s._-]+V)?\b/giu, owner);
@@ -60,6 +60,23 @@
     return fragment;
   }
 
+  function formatShare(share) {
+    if (share < 0.001) return smallPercent.format(share);
+    const label = percent.format(share);
+    return share < 1 && label === percent.format(1) ? '> ' + percent.format(0.9999) : label;
+  }
+
+  function languageLabel(name, share) {
+    const row = document.createElement('div');
+    row.className = 'repo-language-label';
+    const label = document.createElement('span');
+    label.textContent = name;
+    const value = document.createElement('strong');
+    value.textContent = formatShare(share);
+    row.append(label, value);
+    return row;
+  }
+
   function showLanguages(target, data) {
     if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid language statistics');
     const languages = Object.entries(data).filter(([, bytes]) => Number.isFinite(bytes) && bytes > 0)
@@ -72,35 +89,51 @@
     const total = languages.reduce((sum, [, bytes]) => sum + bytes, 0);
     if (languages.length > 3) top.push(['Другие', languages.slice(3).reduce((sum, [, bytes]) => sum + bytes, 0)]);
 
-    const pie = document.createElement('span');
-    pie.className = 'repo-pie';
-    pie.setAttribute('aria-hidden', 'true');
-    const legend = document.createElement('ul');
-    legend.className = 'repo-legend';
-    legend.setAttribute('aria-label', 'Распределение языков');
-    let position = 0;
-    const stops = top.map(([name, bytes], index) => {
-      const ratio = bytes / total;
-      const end = index === top.length - 1 ? 100 : position + ratio * 100;
-      const segment = colours[index] + ' ' + position + '% ' + end + '%';
-      position = end;
+    const fragment = document.createDocumentFragment();
+    const useBars = top.length > 2;
+    const [leader, leaderBytes] = top[0];
+    let axisMax = 1;
+    if (useBars && leaderBytes / total >= 0.9) {
+      fragment.append(languageLabel(leader, leaderBytes / total));
+      const heading = document.createElement('h4');
+      heading.className = 'repo-language-subtitle';
+      heading.textContent = 'Остальные языки · ' + formatShare((total - leaderBytes) / total);
+      fragment.append(heading);
+      top.shift();
+      // Use a round upper tick on the enlarged scale. All labels still use the repository total.
+      const largest = Math.max(...top.map(([, bytes]) => bytes)) / total;
+      const unit = 10 ** Math.floor(Math.log10(largest));
+      axisMax = [1, 2, 5, 10].map(step => step * unit).find(tick => tick >= largest) ?? 10 * unit;
+    }
+    const list = document.createElement('ul');
+    list.className = 'repo-language-list';
+    for (const [name, bytes] of top) {
+      const share = bytes / total;
       const item = document.createElement('li');
-      const dot = document.createElement('span');
-      dot.style.backgroundColor = colours[index];
-      dot.className = 'repo-language-dot';
-      dot.setAttribute('aria-hidden', 'true');
-      const label = document.createElement('span');
-      label.textContent = name;
-      const value = document.createElement('strong');
-      if (ratio < 0.001) value.textContent = '< ' + format.format(0.001);
-      else if (ratio < 1 && format.format(ratio) === format.format(1)) value.textContent = '> ' + format.format(0.999);
-      else value.textContent = format.format(ratio);
-      item.append(dot, label, value);
-      legend.append(item);
-      return segment;
-    });
-    pie.style.backgroundImage = 'conic-gradient(' + stops.join(', ') + ')';
-    target.replaceChildren(pie, legend);
+      item.append(languageLabel(name, share));
+      if (useBars) {
+        const track = document.createElement('div');
+        track.className = 'repo-language-track';
+        track.setAttribute('aria-hidden', 'true');
+        const bar = document.createElement('span');
+        bar.style.width = (share / axisMax * 100) + '%';
+        track.append(bar);
+        item.append(track);
+      }
+      list.append(item);
+    }
+    fragment.append(list);
+    if (useBars) {
+      const axis = document.createElement('div');
+      axis.className = 'repo-language-axis';
+      for (const text of [percent.format(0), 'Доля от всего кода', formatShare(axisMax)]) {
+        const label = document.createElement('span');
+        label.textContent = text;
+        axis.append(label);
+      }
+      fragment.append(axis);
+    }
+    target.replaceChildren(fragment);
   }
 
   const dialog = document.getElementById('repo-dialog');
@@ -110,7 +143,7 @@
   let motion = null;
 
   function animateCard(closing) {
-    if (reducedMotion.matches || !dialog.animate) return null;
+    if (reducedMotion.matches || !dialog.animate || !opener?.isConnected) return null;
     const from = opener.closest('[data-repository]').getBoundingClientRect();
     const to = dialog.getBoundingClientRect();
     const dx = from.left - to.left + (from.width - to.width) / 2;
@@ -158,10 +191,10 @@
     opener = null;
   });
 
-  for (const card of document.querySelectorAll('[data-repository]')) {
+  function prepareCard(card) {
     const repo = encodeURIComponent(card.dataset.repository);
     const api = 'https://api.github.com/repos/' + owner + '/' + repo;
-    if (typeof dialog.showModal !== 'function') continue;
+    if (typeof dialog.showModal !== 'function') return;
     const link = card.querySelector('.repo-open');
     const button = document.createElement('button');
     button.type = 'button';
@@ -222,4 +255,52 @@
       }
     });
   }
+  const grid = document.querySelector('#repositories .projects');
+  const status = document.getElementById('repo-empty');
+  grid.hidden = true;
+  status.hidden = false;
+  status.textContent = 'Загрузка репозиториев…';
+  function unavailable() {
+    grid.hidden = true;
+    status.hidden = false;
+    status.textContent = 'Не удалось загрузить портфолио.';
+  }
+  const cards = new Map();
+  for (const card of grid.children) {
+    cards.set(card.dataset.repository.toLowerCase(), card);
+    prepareCard(card);
+  }
+  function showPortfolio(repos) {
+    const selected = repos.map(({name, description}) => {
+      const key = name.toLowerCase();
+      let card = cards.get(key);
+      if (!card) {
+        card = document.createElement('article');
+        card.className = 'card';
+        card.dataset.repository = name;
+        const title = document.createElement('h3');
+        title.textContent = name;
+        const link = document.createElement('a');
+        link.className = 'repo-open';
+        link.href = 'https://github.com/' + owner + '/' + encodeURIComponent(name);
+        link.target = '_blank'; link.rel = 'noopener noreferrer';
+        link.textContent = 'Читать README';
+        card.append(title, document.createElement('p'), link);
+        prepareCard(card);
+        cards.set(key, card);
+      }
+      card.querySelector('p').textContent = displayName(description);
+      return card;
+    });
+    if (dialog.open && !selected.includes(opener?.closest('[data-repository]'))) dialog.close();
+    if (!selected.every((card, i) => grid.children[i] === card) || grid.childElementCount !== selected.length) grid.replaceChildren(...selected);
+    grid.hidden = !selected.length;
+    status.textContent = 'Пока нет выставленных репозиториев.';
+    status.hidden = selected.length !== 0;
+  }
+  Promise.all([import('./community/client.js'), import('./community/portfolio.js')]).then(([client, model]) => {
+    client.observePortfolio(value => {
+      try { showPortfolio(model.readPortfolio(value).repos); } catch { unavailable(); }
+    }, unavailable);
+  }).catch(unavailable);
 })();

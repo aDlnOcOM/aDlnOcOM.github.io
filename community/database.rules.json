@@ -3,6 +3,25 @@
     ".read": false,
     ".write": false,
     "community": {
+      "moderation": {
+        "$uid": { ".read": "auth != null && auth.uid === $uid" }
+      },
+      "portfolio": {
+        ".read": true,
+        ".write": "auth != null && root.child('community/admins').child(auth.uid).val() === true && newData.exists()",
+        ".validate": "newData.hasChild('revision') && newData.child('revision').val() !== data.child('revision').val()",
+        "revision": { ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9-]{36}$/)" },
+        "repos": {
+          ".validate": "newData.hasChildren()",
+          "$index": {
+            ".validate": "$index.matches(/^(0|[1-9][0-9]*)$/) && newData.hasChildren(['name','description'])",
+            "name": { ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_.-]{1,100}$/) && newData.val() !== '.' && newData.val() !== '..' && newData.val().toLowerCase() !== 'adlnocom.github.io'" },
+            "description": { ".validate": "newData.isString() && newData.val().length <= 500" },
+            "$other": { ".validate": false }
+          }
+        },
+        "$other": { ".validate": false }
+      },
       "admins": {
         "$uid": { ".read": "auth != null && auth.uid === $uid" }
       },
@@ -35,10 +54,10 @@
           "createdAt": { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= now" },
           "body": {
             ".write": "auth != null && data.parent().child('uid').val() === auth.uid && newData.exists()",
-            ".validate": "newData.isString() && newData.val().length <= 3000 && newData.val().matches(/[\\s\\S]*\\S[\\s\\S]*/)"
+            ".validate": "newData.isString() && newData.val().length <= 3000 && newData.val().matches(/[\\s\\S]*\\S[\\s\\S]*/) && (newData.val() === data.val() || (auth != null && root.child('community/moderation').child(auth.uid).child('approved/archive').val() === newData.parent().child('sourceId').exists() && root.child('community/moderation').child(auth.uid).child('approved/id').val() === $id && root.child('community/moderation').child(auth.uid).child('approved/body').val() === newData.val() && root.child('community/moderation').child(auth.uid).child('approved/expires').val() > now))"
           },
           "updatedAt": {
-            ".write": "auth != null && data.parent().child('uid').val() === auth.uid && newData.val() === now",
+            ".write": "auth != null && data.parent().child('uid').val() === auth.uid && newData.val() === now && root.child('community/moderation').child(auth.uid).child('approved/id').val() === $id && root.child('community/moderation').child(auth.uid).child('approved/body').val() === newData.parent().child('body').val() && root.child('community/moderation').child(auth.uid).child('approved/expires').val() > now",
             ".validate": "newData.isNumber() && newData.val() >= newData.parent().child('createdAt').val() && newData.val() <= now"
           },
           "votes": {
