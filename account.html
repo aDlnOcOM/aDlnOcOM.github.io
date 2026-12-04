@@ -1,2 +1,56 @@
-<!DOCTYPE html>
-<html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#245c42"><title>Мой аккаунт — aDlnOcOM</title><link rel="icon" href="assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css"><script src="storage.js" defer></script><script src="header.js" defer></script><script src="community.js" defer></script></head><body data-screen="account"><a class="skip-link" href="#main">К содержимому</a><header class="header container"><a class="logo" href="index.html">aDlnOcOM</a><nav aria-label="Основная навигация"><a href="index.html">Главная</a><a href="index.html#catalog">Каталог</a><a href="comments.html" >Комментарии</a></nav><details class="profile-menu"><summary aria-label="Меню профиля"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20v-2a7.5 7.5 0 0 1 15 0v2"/></svg><span class="profile-label">Профиль</span><span aria-hidden="true">⌄</span></summary><div class="profile-dropdown"><div class="guest-links"><a href="login.html">Войти</a><a href="login.html#register">Регистрация</a></div><div class="member-links" hidden><strong class="profile-name"></strong><a href="account.html">Мой аккаунт</a><button type="button" class="logout">Выйти</button></div></div></details></header><main id="main" class="page container"><section id="account-guest" class="card" hidden><h1>Мой аккаунт</h1><p>Войдите или зарегистрируйтесь, чтобы открыть профиль.</p><a class="button" href="login.html">Войти</a> <a class="button secondary" href="login.html#register">Регистрация</a></section><div id="account-content" hidden><div class="card account-hero"><div id="avatar" class="avatar" aria-hidden="true"></div><div><span class="label">МОЙ ПРОФИЛЬ</span><h1 id="account-name"></h1><p id="joined" class="muted"></p></div><a class="button secondary" href="comments.html">К обсуждениям →</a></div><div class="community-layout block"><section><div class="tab-row" aria-label="Разделы профиля"><button id="own-tab" type="button" aria-pressed="true">Комментарии</button><button id="pins-tab" type="button" class="secondary" aria-pressed="false">Закреплённые</button></div><p id="count" class="muted" role="status"></p><div id="feed" class="feed"></div></section><aside><div class="card"><h2>Статистика</h2><div class="profile-stat"><strong id="own-count">0</strong> Написано</div><div class="profile-stat"><strong id="pin-count">0</strong> Закреплено</div><p class="muted small">Закрепления видны только в вашем локальном профиле.</p></div></aside></div></div><p id="status" role="status" class="community-status" hidden></p></main><footer class="footer container">aDlnOcOM © 2026</footer><noscript><p class="container">Включите JavaScript.</p></noscript></body></html>
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#245c42">
+  <title>Личный кабинет — aDlnOcOM</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="header.js"></script>
+  <script type="module" src="community.js"></script>
+</head>
+<body data-screen="account">
+  <a class="skip-link" href="#main">К содержимому</a>
+  <header class="header container">
+    <a class="logo" href="index.html">aDlnOcOM</a>
+    <nav aria-label="Основная навигация"><a href="index.html">Главная</a><a href="index.html#catalog">Каталог</a><a href="comments.html">Комментарии</a></nav>
+    <details class="profile-menu">
+      <summary aria-label="Меню профиля"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20v-2a7.5 7.5 0 0 1 15 0v2"/></svg><span class="profile-label">Профиль</span><span aria-hidden="true">⌄</span></summary>
+      <div class="profile-dropdown">
+        <div class="guest-links"><a href="login.html">Войти</a><a href="login.html?mode=register">Регистрация</a></div>
+        <div class="member-links" hidden><strong class="profile-name"></strong><a href="account.html">Мой аккаунт</a><button type="button" class="logout">Выйти</button></div>
+        <small class="profile-status" role="status"></small>
+      </div>
+    </details>
+  </header>
+  <main id="main" class="page container" tabindex="-1">
+    <section id="account-guest" class="card">
+      <h1>Личный кабинет</h1>
+      <p id="account-info" role="status">Подключение…</p>
+      <a class="button" href="login.html" id="account-login" hidden>Войти</a>
+    </section>
+    <div id="account-content" hidden>
+      <header class="card account-hero">
+        <div id="avatar" class="avatar" aria-hidden="true"></div>
+        <div><h1 id="account-name"></h1><p id="joined" class="muted"></p><p id="admin-label" class="tag" hidden>Администратор</p></div>
+        <a class="button secondary" href="comments.html">К обсуждениям</a>
+      </header>
+      <div class="community-layout block">
+        <section aria-label="Комментарии пользователя">
+          <div class="tab-row"><button type="button" id="own-tab">Мои комментарии</button><button type="button" id="saved-tab" class="secondary">Избранное</button></div>
+          <p id="count" class="muted" role="status">Загрузка ленты…</p>
+          <div id="feed" class="feed"></div>
+        </section>
+        <aside class="card"><h2>Статистика</h2>
+          <p class="profile-stat"><strong id="own-count">0</strong> Написано</p>
+          <p class="profile-stat"><strong id="saved-count">0</strong> В избранном</p>
+        </aside>
+      </div>
+    </div>
+    <p id="status" role="status" aria-live="polite" class="community-status" hidden></p>
+  </main>
+  <footer class="footer container">aDlnOcOM © 2026</footer>
+  <noscript><p class="container">Для работы сообщества включите JavaScript.</p></noscript>
+</body>
+</html>

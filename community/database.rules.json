@@ -1,0 +1,68 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "community": {
+      "admins": {
+        "$uid": { ".read": "auth != null && auth.uid === $uid" }
+      },
+      "profiles": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.exists()",
+          ".validate": "newData.hasChildren(['name', 'createdAt']) && newData.parent().parent().child('names').child(newData.child('name').val().toLowerCase()).val() === $uid",
+          "name": { ".validate": "newData.isString() && newData.val().matches(/^[A-Za-zА-Яа-яЁё0-9_-]{3,24}$/)" },
+          "createdAt": { ".validate": "newData.val() === now" },
+          "$other": { ".validate": false }
+        }
+      },
+      "names": {
+        "$name": {
+          ".read": "auth != null",
+          ".write": "auth != null && !data.exists() && newData.val() === auth.uid",
+          ".validate": "newData.parent().parent().child('profiles').child(auth.uid).child('name').val().toLowerCase() === $name"
+        }
+      },
+      "posts": {
+        ".read": true,
+        "$id": {
+          ".write": "auth != null && ((!data.exists() && newData.exists() && ((!newData.child('sourceId').exists() && !newData.child('sourceAuthor').exists() && newData.child('uid').val() === auth.uid && root.child('community/profiles').child(auth.uid).child('name').val() === newData.child('author').val() && newData.child('createdAt').val() === now && !newData.child('updatedAt').exists()) || (root.child('community/admins').child(auth.uid).val() === true && !newData.child('uid').exists() && newData.hasChildren(['sourceId','sourceAuthor'])))) || (!newData.exists() && data.child('uid').val() === auth.uid))",
+          ".validate": "newData.hasChildren(['author','body','createdAt']) && (data.exists() || (!newData.child('votes').exists() && !newData.child('pinnedAt').exists())) && (!data.exists() || newData.child('body').val() === data.child('body').val() || newData.child('updatedAt').val() === now)",
+          "uid": { ".validate": "newData.isString()" },
+          "author": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 100" },
+          "sourceId": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 128" },
+          "sourceAuthor": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 128" },
+          "createdAt": { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= now" },
+          "body": {
+            ".write": "auth != null && data.parent().child('uid').val() === auth.uid && newData.exists()",
+            ".validate": "newData.isString() && newData.val().length <= 3000 && newData.val().matches(/[\\s\\S]*\\S[\\s\\S]*/)"
+          },
+          "updatedAt": {
+            ".write": "auth != null && data.parent().child('uid').val() === auth.uid && newData.val() === now",
+            ".validate": "newData.isNumber() && newData.val() >= newData.parent().child('createdAt').val() && newData.val() <= now"
+          },
+          "votes": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && root.child('community/profiles').child($uid).exists() && data.parent().parent().child('createdAt').exists()",
+              ".validate": "newData.val() === 1 || newData.val() === -1"
+            }
+          },
+          "pinnedAt": {
+            ".write": "auth != null && root.child('community/admins').child(auth.uid).val() === true && data.parent().child('createdAt').exists()",
+            ".validate": "newData.val() === now"
+          },
+          "$other": { ".validate": false }
+        }
+      },
+      "saved": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          "$id": {
+            ".write": "auth != null && auth.uid === $uid && (!newData.exists() || root.child('community/posts').child($id).exists())",
+            ".validate": "newData.isNumber() && newData.val() === root.child('community/posts').child($id).child('createdAt').val()"
+          }
+        }
+      }
+    }
+  }
+}

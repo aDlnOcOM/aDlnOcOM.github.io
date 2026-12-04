@@ -14,7 +14,7 @@ function showPage() {
     else link.removeAttribute('aria-current');
   });
   document.body.classList.toggle('relax-active', pageId === 'relax');
-  document.title = (pageId === 'portfolio' ? 'Shev B V — портфолио' : document.querySelector('#' + pageId + ' h1').textContent) + ' — aDlnOcOM';
+  document.title = (pageId === 'portfolio' ? 'Портфолио' : document.querySelector('#' + pageId + ' h1').textContent) + ' — aDlnOcOM';
   if (pageId !== 'relax') { video.pause(); audio.pause(); }
   if (pageId !== 'lab') stopMotion();
   if (['about', 'catalog', 'community'].includes(hash)) document.getElementById(hash).scrollIntoView();

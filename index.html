@@ -3,16 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Портфолио Shev B V (aDlnOcOM), группа 2252. Проекты, учебная форма и лаборатория.">
-  <meta name="author" content="Shev B V">
+  <meta name="description" content="Портфолио aDlnOcOM, группа 2252. Проекты, учебная форма и лаборатория.">
+  <meta name="author" content="aDlnOcOM">
   <meta name="theme-color" content="#245c42">
-  <title>ALS — портфолио</title>
+  <title>Портфолио — aDlnOcOM</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
-  <script src="storage.js" defer></script>
   <script src="header.js" defer></script>
   <script src="catalog.js" defer></script>
+  <script src="repositories.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">К содержимому</a>
@@ -26,13 +26,20 @@
       <a href="#lab">Лаборатория</a>
       <a href="#relax">Relax</a>
     </nav>
-    <details class="profile-menu"><summary aria-label="Меню профиля"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20v-2a7.5 7.5 0 0 1 15 0v2"/></svg><span class="profile-label">Профиль</span><span aria-hidden="true">⌄</span></summary><div class="profile-dropdown"><div class="guest-links"><a href="login.html">Войти</a><a href="login.html#register">Регистрация</a></div><div class="member-links" hidden><strong class="profile-name"></strong><a href="account.html">Мой аккаунт</a><button type="button" class="logout">Выйти</button></div></div></details>
+    <details class="profile-menu">
+      <summary aria-label="Меню профиля"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20v-2a7.5 7.5 0 0 1 15 0v2"/></svg><span class="profile-label">Профиль</span><span aria-hidden="true">⌄</span></summary>
+      <div class="profile-dropdown">
+        <div class="guest-links"><a href="login.html">Войти</a><a href="login.html?mode=register">Регистрация</a></div>
+        <div class="member-links" hidden><strong class="profile-name"></strong><a href="account.html">Мой аккаунт</a><button type="button" class="logout">Выйти</button></div>
+        <small class="profile-status" role="status"></small>
+      </div>
+    </details>
   </header>
   <main id="main" tabindex="-1">
     <section id="portfolio" class="page container" aria-labelledby="portfolio-title">
       <div class="hero">
         <div>
-          <h1 id="portfolio-title">Shev B V<br>Разработчик</h1>
+          <h1 id="portfolio-title">aDlnOcOM<br>Разработчик</h1>
           <p class="nickname">ALS_dev / aDlnOcOM</p>
           <div class="actions"><a class="button" href="https://github.com/aDlnOcOM/">Проекты на GitHub ↗</a><a class="button secondary" href="#about">Обо мне ↓</a></div>
         </div>
@@ -45,20 +52,35 @@
       <section id="about" class="block">
         <h2>Обо мне</h2>
         <div class="two-columns">
-          <article class="card"><span class="label">Студент</span><h3>Shev B V</h3><p>Группа 2252</p></article>
+          <article class="card"><span class="label">Студент</span><h3>aDlnOcOM</h3><p>Группа 2252</p></article>
           <article class="card"><span class="label">Образование</span><h3><a href="https://uni-dubna.ru/">Университет «Дубна» ↗</a></h3><a href="https://saudubna.ru/">Кафедра ИСАУ ↗</a></article>
         </div>
       </section>
       <section id="catalog" class="block"><div class="section-heading"><div><span class="label">PLAY / EXPLORE</span><h2>Каталог проектов и игр</h2></div><label class="catalog-filter">Категория<select id="catalog-filter"><option value="all">Все</option><option value="game">Игры</option><option value="project">Проекты</option></select></label></div><p class="muted" id="catalog-status" role="status">Загрузка каталога…</p><div class="projects" id="catalog-list"></div></section>
-      <section class="block">
+      <section class="block" id="repositories">
         <h2>Репозитории</h2>
         <div class="projects">
-          <article class="card"><h3><a href="https://github.com/aDlnOcOM/aDlnOcOM.github.io">aDlnOcOM.github.io ↗</a></h3><p>Личное пространство в интернете</p><span class="tag">JavaScript</span></article>
-          <article class="card"><h3><a href="https://github.com/aDlnOcOM/cpu-affinity-tool">cpu-affinity-tool ↗</a></h3><p>Инструмент разработчика</p><span class="tag">Python</span></article>
-          <article class="card"><h3><a href="https://github.com/aDlnOcOM/SimpleScreenShare">SimpleScreenShare ↗</a></h3><p>Демонстрация экрана</p><span class="tag">Python</span></article>
+          <article class="card" data-repository="cpu-affinity-tool">
+            <h3><a href="https://github.com/aDlnOcOM/cpu-affinity-tool">cpu-affinity-tool ↗</a></h3>
+            <p>Инструмент разработчика</p>
+            <div class="repo-languages"><span class="tag">Python</span></div>
+            <details class="repo-readme"><summary>README</summary><div class="repo-readme-body"></div></details>
+          </article>
+          <article class="card" data-repository="SimpleScreenShare">
+            <h3><a href="https://github.com/aDlnOcOM/SimpleScreenShare">SimpleScreenShare ↗</a></h3>
+            <p>Демонстрация экрана</p>
+            <div class="repo-languages"><span class="tag">Python</span></div>
+            <details class="repo-readme"><summary>README</summary><div class="repo-readme-body"></div></details>
+          </article>
+          <article class="card" data-repository="FLURUX">
+            <h3><a href="https://github.com/aDlnOcOM/FLURUX">FLURUX ↗</a></h3>
+            <p>Управление VPN, Tor и прокси в Windows</p>
+            <div class="repo-languages"><span class="tag">Python</span></div>
+            <details class="repo-readme"><summary>README</summary><div class="repo-readme-body"></div></details>
+          </article>
         </div>
       </section>
-      <section class="block" id="community"><div class="card community-banner"><div><span class="label">COMMUNITY</span><h2>Комментарии</h2><p>Обсуждайте проекты, делитесь идеями и сохраняйте интересные комментарии в своём профиле.</p></div><a class="button" href="comments.html">Открыть обсуждение →</a></div></section>
+      <section class="block" id="community"><div class="card community-banner"><div><h2>Комментарии</h2><p>Обсуждайте проекты, делитесь идеями и сохраняйте интересные комментарии в своём профиле.</p></div><a class="button" href="comments.html">Открыть обсуждение →</a></div></section>
       <section class="block">
         <h2>Дубна</h2>
         <div class="map">
@@ -74,7 +96,7 @@
       <form id="exam-form" class="card">
         <div class="form-columns">
           <fieldset><legend>О студенте</legend>
-            <label>ФИО студента *<input name="student" value="Shev B V" required maxlength="100" autocomplete="name" pattern=".*\S.*"></label>
+            <label>ФИО студента *<input name="student" value="aDlnOcOM" required maxlength="100" autocomplete="name" pattern=".*\S.*"></label>
             <label>Курс *<select name="course" required><option value="">Выберите курс</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
             <label>Факультет / институт *<select name="faculty" required><option value="">Выберите факультет</option><option>ИСАУ</option><option>Инженерно-физический институт</option><option>Факультет естественных и инженерных наук</option><option>Факультет социальных и гуманитарных наук</option></select></label>
             <label>Номер группы *<input name="group" value="2252" required maxlength="30" pattern=".*\S.*"></label>
