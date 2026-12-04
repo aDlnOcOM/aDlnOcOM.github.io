@@ -1,7 +1,7 @@
 'use strict';
 (() => {
   const owner = 'aDlnOcOM';
-  const colours = ['#326951', '#466a9e', '#a46a21', '#64716b'];
+  const colours = ['#0c2b24', '#ffd05f', '#8665a0', '#a1ddf1'];
   const format = new Intl.NumberFormat('ru', {style: 'percent', maximumFractionDigits: 1});
   const tags = new Set('A BLOCKQUOTE BR CODE DD DIV DL DT EM H1 H2 H3 H4 H5 H6 HR IMG KBD LI OL P PRE S STRONG TABLE TBODY TD TH THEAD TR UL'.split(' '));
   const ignored = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'FORM', 'TEMPLATE', 'SVG']);
@@ -61,10 +61,13 @@
   }
 
   function showLanguages(target, data) {
-    if (!data || typeof data !== 'object' || Array.isArray(data)) return;
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid language statistics');
     const languages = Object.entries(data).filter(([, bytes]) => Number.isFinite(bytes) && bytes > 0)
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-    if (!languages.length) return;
+    if (!languages.length) {
+      target.textContent = 'GitHub пока не определил языки.';
+      return;
+    }
     const top = languages.slice(0, 3);
     const total = languages.reduce((sum, [, bytes]) => sum + bytes, 0);
     if (languages.length > 3) top.push(['Другие', languages.slice(3).reduce((sum, [, bytes]) => sum + bytes, 0)]);
@@ -85,7 +88,14 @@
       const dot = document.createElement('span');
       dot.style.backgroundColor = colours[index];
       dot.className = 'repo-language-dot';
-      item.append(dot, name + ' ', format.format(ratio));
+      dot.setAttribute('aria-hidden', 'true');
+      const label = document.createElement('span');
+      label.textContent = name;
+      const value = document.createElement('strong');
+      if (ratio < 0.001) value.textContent = '< ' + format.format(0.001);
+      else if (ratio < 1 && format.format(ratio) === format.format(1)) value.textContent = '> ' + format.format(0.999);
+      else value.textContent = format.format(ratio);
+      item.append(dot, label, value);
       legend.append(item);
       return segment;
     });
@@ -151,12 +161,6 @@
   for (const card of document.querySelectorAll('[data-repository]')) {
     const repo = encodeURIComponent(card.dataset.repository);
     const api = 'https://api.github.com/repos/' + owner + '/' + repo;
-    const languages = card.querySelector('.repo-languages');
-    fetch(api + '/languages', {signal: AbortSignal.timeout(10000)})
-      .then(response => response.ok ? response.json() : null)
-      .then(data => showLanguages(languages, data))
-      .catch(() => {});
-
     if (typeof dialog.showModal !== 'function') continue;
     const link = card.querySelector('.repo-open');
     const button = document.createElement('button');
@@ -169,17 +173,34 @@
     link.replaceWith(button);
     const body = document.createElement('div');
     body.className = 'repo-readme-body';
+    const languages = document.createElement('div');
+    languages.className = 'repo-languages';
+    let languagesRequest;
     let loaded = false;
     let loading = false;
     button.addEventListener('click', async () => {
       opener = button;
       document.getElementById('repo-dialog-title').textContent = card.dataset.repository;
       dialog.querySelector('.repo-github').href = link.href;
-      content.replaceChildren(body);
+      content.querySelector('.repo-stack-content').replaceChildren(languages);
+      content.querySelector('.repo-readme-slot').replaceChildren(body);
       document.documentElement.classList.add('repo-dialog-open');
       dialog.showModal();
       content.scrollTop = 0;
       motion = animateCard(false);
+      if (!languagesRequest) {
+        languages.textContent = 'Загружаем статистику…';
+        languagesRequest = fetch(api + '/languages', {signal: AbortSignal.timeout(10000)})
+          .then(response => {
+            if (!response.ok) throw new Error('Language statistics unavailable');
+            return response.json();
+          })
+          .then(data => showLanguages(languages, data))
+          .catch(() => {
+            languages.textContent = 'Статистика языков временно недоступна.';
+            languagesRequest = null;
+          });
+      }
       if (loaded || loading) return;
       loading = true;
       const status = document.createElement('p');
